@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>嘉義縣市醫療資源圖</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+:root{color-scheme:light dark;
+--paper:light-dark(#f5f3ec,#1b1f1c);--sheet:light-dark(#fbfaf6,#222723);--ink:light-dark(#22302a,#e4e8e0);--sub:light-dark(#5d675f,#a4ada4);--frame:light-dark(#22302a,#c9d2c6);--hair:light-dark(#cfd2c4,#39413a);
+--sea:light-dark(#cfe0e6,#14232a);--out:light-dark(#e4e2d6,#2a2f2a);--red:#c4302b;--teal:#24606e;
+--fk:"LXGW WenKai TC","Kaiti TC","DFKai-SB",serif;--fb:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--fb);overflow-x:clip}
+a{color:inherit}
+button:focus-visible,input:focus-visible,a:focus-visible,label:focus-within{outline:3px solid #e0a12e;outline-offset:2px}
+.sheet{max-width:1440px;margin:0 auto;padding:14px clamp(10px,2vw,22px) 0}
+.collar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:stretch;margin-bottom:10px}
+.tb{border:2px solid var(--frame);outline:1px solid var(--frame);outline-offset:3px;background:var(--sheet);padding:10px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 22px;align-items:end;margin:4px}
+.tb h1{font:700 clamp(28px,3.6vw,42px)/1.1 var(--fk);margin:0;letter-spacing:.08em;grid-row:span 2}
+.tb p{margin:0;font-size:13.5px;color:var(--sub);line-height:1.5}
+.tb p b{color:var(--ink);font-weight:700}
+.ticket{position:relative;display:grid;grid-template-columns:auto auto;align-items:center;gap:0;background:#e9d9a8;color:#3a2a10;border:0;cursor:pointer;font-family:var(--fk);padding:0;margin:4px;min-height:84px;border-radius:3px;box-shadow:0 1px 0 #b89a52}
+.ticket .l{padding:8px 16px 8px 18px;border-right:2px dashed #a2834a;text-align:left}
+.ticket .l small{display:block;font-size:12px;letter-spacing:.2em;color:#7a5f2a}
+.ticket .l b{display:block;font-size:24px;letter-spacing:.12em;line-height:1.2}
+.ticket .l span{font-size:13px}
+.ticket .r{padding:8px 16px;font-size:15px;text-align:center;line-height:1.3}
+.ticket .r i{display:block;font-style:normal;font-size:26px;color:var(--red);font-weight:700}
+.ticket::before,.ticket::after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:var(--paper);left:calc(100% - 92px);transform:translateX(-50%)}
+.ticket::before{top:-7px}.ticket::after{bottom:-7px}
+.ticket:hover{background:#efe0b4}
+.board{display:grid;grid-template-columns:minmax(0,1fr) 360px;border:2px solid var(--frame);outline:1px solid var(--frame);outline-offset:3px;margin:4px;background:var(--sheet)}
+.mapcell{position:relative;border-right:1px solid var(--frame)}
+#map{height:calc(100vh - 150px);min-height:560px;max-height:900px;background:var(--sea)}
+.leaflet-container{font:13px var(--fb);background:var(--sea)}
+.north{position:absolute;right:12px;top:12px;z-index:800;width:44px;pointer-events:none}
+.leaflet-control-scale-line{border-color:var(--frame);background:var(--sheet);color:var(--ink);font:12px var(--fb)}
+.leaflet-bar a{background:var(--sheet);color:var(--ink);border-color:var(--hair)}
+.tl{background:none;border:0;box-shadow:none;font:700 13px var(--fk);color:light-dark(#22302a,#e4e8e0);text-shadow:0 0 2px var(--sheet),0 0 3px var(--sheet),0 0 4px var(--sheet);letter-spacing:.05em}
+.tl::before{display:none}
+.tl.cy{font:400 16px var(--fk);color:light-dark(#8a8f84,#6d746c);letter-spacing:.6em}
+.hl{background:var(--sheet);border:1px solid var(--frame);border-radius:0;box-shadow:none;font:700 12px var(--fk);padding:1px 5px;color:var(--ink)}
+.hl::before{display:none}
+.leaflet-popup-content-wrapper{border-radius:2px;background:var(--sheet);color:var(--ink)}
+.leaflet-popup-tip{background:var(--sheet)}
+.leaflet-popup-content{font:14px/1.55 var(--fb);margin:10px 14px}
+.leaflet-popup-content b{font-family:var(--fk);font-size:16px}
+aside{display:flex;flex-direction:column;height:calc(100vh - 150px);min-height:560px;max-height:900px;overflow:auto}
+aside section{padding:12px 16px;border-bottom:1px solid var(--frame)}
+aside h2{font:700 17px var(--fk);margin:0 0 8px;letter-spacing:.15em;display:flex;justify-content:space-between;align-items:baseline}
+aside h2 small{font:12px var(--fb);letter-spacing:0;color:var(--sub)}
+.themes{display:grid;gap:2px}
+.themes label{display:grid;grid-template-columns:18px 54px minmax(0,1fr);gap:8px;align-items:center;font-size:14px;cursor:pointer;padding:5px 4px;min-height:38px}
+.themes label:has(input:checked){background:light-dark(#ecebe0,#2b322c)}
+.themes input{accent-color:var(--frame);width:16px;height:16px;margin:0}
+.themes i{height:12px;border:1px solid var(--frame)}
+.themes span small{color:var(--sub);font-size:12px;margin-left:4px}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin:6px 0 0 80px}
+.marks{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:8px;font-size:13.5px}
+.marks label{display:flex;align-items:center;gap:6px;min-height:34px;cursor:pointer}
+.marks input{accent-color:var(--frame);width:16px;height:16px}
+.sym{display:inline-block;width:13px;height:13px;border:1.5px solid #fff;outline:1px solid var(--frame)}
+.dotsym{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--teal);outline:1px solid #fff}
+#q{width:100%;font:16px var(--fb);padding:8px 10px;border:1px solid var(--frame);background:var(--sheet);color:var(--ink);border-radius:0;min-height:42px}
+#hits{list-style:none;margin:4px 0 0;padding:0}
+#hits button,.rk button{width:100%;text-align:left;border:0;background:none;color:var(--ink);font:14px var(--fb);padding:6px 4px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--hair)}
+#hits button:hover,.rk button:hover{background:light-dark(#ecebe0,#2b322c)}
+#hits small{color:var(--sub)}
+#info .hint{font-size:14px;color:var(--sub);margin:0;font-family:var(--fk)}
+#info h3{font:700 22px/1.2 var(--fk);margin:0 0 2px;letter-spacing:.05em}
+#info .s{font-size:13px;color:var(--sub);margin:0 0 8px}
+#info dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;margin:0;font-size:14px}
+#info dt{color:var(--sub)}#info dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#info .route{font-size:14px;margin:6px 0;padding-left:10px;border-left:3px solid var(--red)}
+#info .route.o{border-left-color:#d98a2b}
+.rk{display:grid;gap:0}
+.rk button{display:grid;grid-template-columns:76px minmax(0,1fr) 58px;align-items:center;padding:3px 2px}
+.rk i{height:11px;display:block;background:repeating-linear-gradient(135deg,var(--frame) 0 1.5px,transparent 1.5px 4px);border:1px solid var(--frame)}
+.rk button[aria-current=true]{background:light-dark(#f3e3c7,#3b3222)}
+.rk button[aria-current=true] span{font-weight:700}
+.rk em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:var(--sub);font-size:13px}
+.notes{max-width:1440px;margin:0 auto;padding:18px clamp(10px,2vw,22px) 40px}
+.notes>h2{font:700 26px var(--fk);letter-spacing:.2em;margin:18px 4px 2px}
+.notes>p.lead{margin:0 4px 14px;color:var(--sub);font-size:15px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:0 4px}
+.box{border:1px solid var(--frame);background:var(--sheet);padding:14px 16px}
+.box h3{font:700 19px/1.35 var(--fk);margin:0 0 6px;display:flex;gap:10px}
+.box h3 b{flex:none;width:26px;height:26px;border:1.5px solid var(--red);color:var(--red);border-radius:50%;display:grid;place-items:center;font:700 14px var(--fb)}
+.box p{margin:0 0 10px;font-size:15px}
+.box svg{width:100%;display:block}
+svg text{font-family:var(--fb);fill:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px dotted var(--hair);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{border-bottom:1.5px solid var(--frame);font:700 14px var(--fk);cursor:pointer;user-select:none}
+tr.city td{background:light-dark(#efede4,#272c27)}
+td.lo{color:var(--red);font-weight:700}
+.strip{display:grid;grid-template-columns:118px minmax(0,1fr);gap:5px 10px;align-items:center;font-size:13.5px}
+.strip .bar{display:flex;height:22px;border:1px solid var(--frame)}
+.strip .bar i{display:grid;place-items:center;font:700 11.5px var(--fb);font-style:normal;color:#fff;overflow:hidden;white-space:nowrap}
+.keys{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12.5px;color:var(--sub);margin:8px 0 0 128px}
+.keys span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;background:var(--c);border:1px solid var(--frame);vertical-align:-1px}
+.recs{margin:0;padding:0 0 0 1.4em;font-size:15px}
+.recs li{margin-bottom:8px}
+.recs b{font-family:var(--fk);font-size:16px}
+.src{columns:2;column-gap:28px;font-size:13px;color:var(--sub);margin:18px 4px 0}
+.src h4{font:700 15px var(--fk);color:var(--ink);margin:0 0 4px;letter-spacing:.1em;break-after:avoid}
+.src p{margin:0 0 8px;break-inside:avoid}
+.dbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 4px 22px}
+.dlab{font:700 18px var(--fk);letter-spacing:.2em;margin-right:6px}
+.dbar button{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:6px 14px 6px 8px;border:1px solid var(--frame);background:var(--sheet);color:var(--ink);font:16px var(--fk);cursor:pointer;border-radius:0}
+.dbar button:hover{background:light-dark(#f3e3c7,#3b3222)}
+.dbar button b{width:24px;height:24px;border:1.5px solid var(--red);color:var(--red);border-radius:50%;display:grid;place-items:center;font:700 13px var(--fb)}
+#dlg{width:min(860px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:0;border:2px solid var(--frame);outline:1px solid var(--frame);outline-offset:3px;background:var(--sheet);color:var(--ink);display:none;flex-direction:column}
+#dlg[open]{display:flex}
+#dlg::backdrop{background:rgb(20 26 22/.45)}
+.dhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--frame)}
+.dhead h2{font:700 22px var(--fk);letter-spacing:.08em;margin:0;display:flex;gap:10px;align-items:center}
+.dhead h2 b{width:28px;height:28px;border:1.5px solid var(--red);color:var(--red);border-radius:50%;display:grid;place-items:center;font:700 14px var(--fb)}
+.dx,.dfoot button{min-height:42px;padding:6px 14px;border:1px solid var(--frame);background:none;color:var(--ink);font:15px var(--fk);cursor:pointer}
+.dbody{overflow:auto;padding:14px 18px 6px;flex:1}
+.dbody .lead{margin:0 0 12px;color:var(--sub);font-size:15px}
+.pane>h3{display:none}
+.pane p{margin:0 0 10px;font-size:15px}
+.pane svg{width:100%;display:block}
+.pane.src{font-size:14px;color:var(--sub)}
+.pane.src h4{font:700 16px var(--fk);color:var(--ink);margin:6px 0 4px;letter-spacing:.1em}
+.dfoot{display:flex;justify-content:space-between;padding:10px 16px;border-top:1px solid var(--hair)}
+#gameOv{position:fixed;inset:0;z-index:3000;background:#12171f;display:flex;flex-direction:column}
+#gameOv[hidden]{display:none}
+#gameBar{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:#e9d9a8;color:#3a2a10;font:16px var(--fk);gap:12px}
+#gameBar button{background:#3a2a10;color:#e9d9a8;border:0;font:700 15px var(--fk);padding:8px 14px;min-height:44px;cursor:pointer}
+#gameFrame{flex:1;border:0;width:100%}
+@media(max-width:980px){
+ .board{grid-template-columns:minmax(0,1fr)}.mapcell{border-right:0;border-bottom:1px solid var(--frame)}
+ #map{height:64vh;min-height:400px}aside{height:auto;max-height:none}
+ .cols{grid-template-columns:minmax(0,1fr)}.src{columns:1}
+}
+@media(max-width:640px){.hl{display:none}#map{height:52vh;min-height:340px}.collar{grid-template-columns:minmax(0,1fr)}.tb{grid-template-columns:minmax(0,1fr)}.tb h1{grid-row:auto}.ticket{grid-template-columns:minmax(0,1fr) auto}.strip{grid-template-columns:84px minmax(0,1fr)}.keys{margin-left:94px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="sheet">
+ <div class="collar">
+  <div class="tb">
+   <h1>嘉義縣市醫療資源圖</h1>
+   <p id="tbLine1">範圍 <b>嘉義縣 18 鄉鎮市・嘉義市 2 區・441 村里</b></p>
+   <p>人口 2026.11 戶政司｜醫事機構 2026.12 健保署｜車程 OSRM 路網｜期末專題</p>
+  </div>
+  <button class="ticket" id="playBtn" type="button" aria-label="開始遊戲：嘉義急救線">
+   <span class="l"><small>嘉義縣市救護值班</small><b>急救線</b><span>嘉義市 → 全縣 · 單程</span></span>
+   <span class="r"><i>開車</i>開始遊戲</span>
+  </button>
+ </div>
+
+ <div class="board">
+  <div class="mapcell">
+   <div id="map" role="application" aria-label="嘉義縣市醫療資源互動地圖"></div>
+   <svg class="north" viewBox="0 0 44 64" aria-hidden="true"><path d="M22 4 L32 44 L22 36 L12 44 Z" fill="var(--sheet)" stroke="var(--frame)" stroke-width="1.5"/><path d="M22 4 L22 36 L12 44 Z" fill="var(--frame)"/><text x="22" y="60" text-anchor="middle" font-size="13" font-weight="700" style="font-family:var(--fk)">北</text></svg>
+  </div>
+  <aside>
+   <section>
+    <h2>圖例<small>選一個主題</small></h2>
+    <div class="themes" id="themes"></div>
+    <div class="marks">
+     <label><input type="checkbox" id="showH" checked><span class="sym" style="background:var(--red)"></span>急救醫院</label>
+     <label><input type="checkbox" id="showC"><span class="dotsym"></span>縣內診所</label>
+     <label><input type="checkbox" id="showL" checked>地名</label>
+    </div>
+   </section>
+   <section>
+    <h2>查詢</h2>
+    <input id="q" type="search" placeholder="醫院、診所、鄉鎮或村里名稱" autocomplete="off">
+    <ul id="hits"></ul>
+   </section>
+   <section id="info"><p class="hint">點地圖上任何一個村里，看它的人口、醫療資源，以及開車到最近急救醫院要幾分鐘。</p></section>
+   <section style="border-bottom:0">
+    <h2 id="rkT">排行</h2>
+    <div class="rk" id="rk"></div>
+   </section>
+  </aside>
+ </div>
+ <nav class="dbar" aria-label="圖說">
+  <span class="dlab">圖說</span>
+  <button type="button" data-p="1"><b>1</b>高齡</button>
+  <button type="button" data-p="2"><b>2</b>診所分布</button>
+  <button type="button" data-p="3"><b>3</b>車程</button>
+  <button type="button" data-p="4"><b>4</b>缺口</button>
+  <button type="button" data-p="5"><b>5</b>鄉鎮一覽表</button>
+  <button type="button" data-p="6"><b>6</b>建議</button>
+  <button type="button" data-p="7"><b>※</b>來源與方法</button>
+ </nav>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgT">
+ <div class="dhead"><h2 id="dlgT">圖說</h2><button type="button" class="dx" id="dlgX" aria-label="關閉">✕ 關閉</button></div>
+ <div class="dbody">
+  <p class="lead" id="lead"></p>
+  <div class="pane" data-p="1" hidden><h3><b>1</b><span id="h1t">四個人裡就有一位長者</span></h3><p id="t1"></p><div id="fig1"></div></div>
+  <div class="pane" data-p="2" hidden><h3><b>2</b><span id="h2t">診所往市區集中</span></h3><p id="t2"></p><div id="fig2"></div></div>
+  <div class="pane" data-p="3" hidden><h3><b>3</b><span id="h3t">急診不遠，重症醫院才遠</span></h3><p id="t3"></p><div class="strip" id="strip"></div><div class="keys" id="keys"></div><p id="t3b" style="margin-top:12px"></p></div>
+  <div class="pane" data-p="4" hidden><h3><b>4</b><span id="h4t">缺口最大的鄉鎮</span></h3><p id="t4"></p><div id="fig4"></div></div>
+  <div class="pane" data-p="5" hidden><h3><b>5</b><span>各鄉鎮市區一覽</span></h3><p style="font-size:14px;color:var(--sub)">點欄名排序。紅字是該欄最少的三個，底色是嘉義市。</p><div class="scroll"><table id="tbl"></table></div></div>
+  <div class="pane" data-p="6" hidden><h3><b>6</b><span>從資料看得出的方向</span></h3><ol class="recs" id="recs"></ol></div>
+  <div class="pane src" data-p="7" hidden>
+  <h4>資料來源</h4>
+  <p>醫院、診所、藥局：衛福部中央健康保險署〈健保特約醫事機構〉（<a href="https://data.gov.tw/dataset/39283">政府資料開放平臺</a>），2026 年 12 月下載。急救責任醫院分級：衛福部〈急救責任醫院分區名單〉2024 年 6 月版。</p>
+  <p>人口與年齡：內政部戶政司〈村里戶數、單一年齡人口〉2026 年 11 月（<a href="https://data.gov.tw/dataset/77132">資料集</a>）。行政界：內政部（taiwan-atlas 簡化版）。縣內診所位置：專案 chiayi_clinics.kml；醫院位置：專案 hospital.geojson 與 OpenStreetMap。</p>
+  <h4>方法</h4>
+  <p>每個村里取幾何中心，用 OSRM（OpenStreetMap 道路）算一般小客車到 9 間急救責任醫院的車程，取最近的一間；鄉鎮市區的時間以村里人口加權平均。缺口指數是 65 歲以上比例、到重度級醫院時間、每萬人西醫診所（反向）三者百分位排名的平均。</p>
+  <h4>限制</h4>
+  <p>車程沒算塞車、救護車出勤和山區天候，實際可能更久；山區村里中心點可能離住家較遠。雲林、臺南的醫院沒算進去。人口為戶籍人口。民雄鄉新山村 2025 年由北斗村分出，人口併回北斗村。嘉義市陳仁德、建興、世華醫院查無可靠座標未標示；嘉義市診所只計數量、未畫點。</p>
+  </div>
+ </div>
+ <div class="dfoot"><button type="button" id="dPrev">‹ 上一則</button><button type="button" id="dNext">下一則 ›</button></div>
+</dialog>
+
+<div id="gameOv" hidden>
+ <div id="gameBar"><span>急救線・嘉義縣市救護值班</span><button type="button" id="closeGame">回到地圖</button></div>
+ <iframe id="gameFrame" title="嘉義急救線遊戲"></iframe>
+</div>
+
+<script src="data.js"></script>
+<script src="lib/leaflet.js"></script>
+<script>
+{
+const D=window.MAPDATA,$=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f0=n=>Math.round(n).toLocaleString('zh-TW'),f1=n=>(Math.round(n*10)/10).toFixed(1);
+const TS=D.T,T=Object.fromEntries(TS.map(t=>[t.t,t])),SA=D.S.all,SC=D.S.county,SY=D.S.city,V=D.vill.features.map(f=>f.properties);
+const nm=t=>t.cty==='嘉義市'?'嘉義市'+t.t:t.t;
+const short=n=>n.replace(/^.*?財團法人/,'').replace(/^.*?社團法人/,'').replace(/^天主教/,'').replace(/^衛生福利部/,'部立').replace(/^臺中榮民總醫院/,'榮總').replace(/紀念醫院$/,'醫院');
+const LVC={重度:'#c4302b',中度:'#d98a2b',一般:'#c9a227'};
+function mix(a,b,t){t=Math.max(0,Math.min(1,t));const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const A=p(a),B=p(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('');}
+const r3=(a,m,b)=>t=>t<.5?mix(a,m,t*2):mix(m,b,(t-.5)*2);
+// printing-ink ramps; dark always means "needs attention"
+const TH=[
+ {k:'gap',lv:'t',n:'缺口指數',d:'鄉鎮',f:v=>String(v),c:r3('#f4ecd6','#d98b4a','#7e2716')},
+ {k:'svT',lv:'v',n:'到重度級醫院',d:'村里・車程',f:v=>Math.round(v)+' 分',c:r3('#f6f0d8','#dca04a','#7b2a14'),max:60},
+ {k:'erT',lv:'v',n:'到最近急診',d:'村里・車程',f:v=>Math.round(v)+' 分',c:r3('#f6f0d8','#dca04a','#7b2a14'),max:60},
+ {k:'oldP',lv:'v',n:'65 歲以上',d:'村里・比例',f:v=>f1(v)+'%',c:r3('#eef0e2','#9aa874','#36431f'),lo:10,max:40},
+ {k:'westK',lv:'t',n:'西醫診所',d:'鄉鎮・每萬人',f:v=>f1(v)+' 間',inv:true,c:r3('#e9f0f1','#7ea6b3','#1f4656')},
+ {k:'pharmK',lv:'t',n:'健保藥局',d:'鄉鎮・每萬人',f:v=>f1(v)+' 間',inv:true,c:r3('#eef3e4','#8db185','#2b5634')}];
+const th=k=>TH.find(x=>x.k===k);
+const rng=(m,vals)=>[m.lo??Math.min(...vals),m.max??Math.max(...vals)];
+const tn=(m,v,lo,hi)=>{const t=(v-lo)/(hi-lo||1);return m.inv?1-t:t;};
+
+// ---------- legend / theme list ----------
+$('themes').innerHTML=TH.map(m=>`<label><input type="radio" name="th" value="${m.k}"><i style="background:linear-gradient(90deg,${m.c(0)},${m.c(.5)},${m.c(1)})"></i><span>${esc(m.n)}<small>${esc(m.d)}</small></span></label>`).join('')+`<div class="ends" id="ends"></div>`;
+
+// ---------- map ----------
+const map=L.map('map',{zoomSnap:.25,attributionControl:false,minZoom:7,maxZoom:17});
+map.fitBounds(L.geoJSON(D.towns).getBounds(),{padding:[8,8]});
+L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
+L.geoJSON({type:'FeatureCollection',features:D.counties.features.filter(f=>!f.properties.name.startsWith('嘉義'))},{style:{color:'#9da394',weight:1,fillColor:'#e4e2d6',fillOpacity:.75},interactive:false,onEachFeature:(f,l)=>l.bindTooltip(f.properties.name,{permanent:true,direction:'center',className:'tl cy'})}).addTo(map);
+// graticule every 0.1 degree, like a printed sheet
+{const g=[];for(let x=120.0;x<=121.0001;x+=.1)g.push([[23.1,x],[23.8,x]]);for(let y=23.1;y<=23.8001;y+=.1)g.push([[y,120.0],[y,121.0]]);L.polyline(g,{color:'#7d8a80',weight:.6,opacity:.45,dashArray:'2 4',interactive:false}).addTo(map);}
+const villL=L.geoJSON(D.vill,{onEachFeature:(f,l)=>{l.on('click',e=>{showVill(f.properties,e.latlng);L.DomEvent.stopPropagation(e);});l.on('mouseover',()=>l.setStyle({weight:2,color:'#22302a'}));l.on('mouseout',()=>restyleOne(l));}}).addTo(map);
+const tL={};const townL=L.geoJSON(D.towns,{style:{fill:false,color:'#22302a',weight:1.4},interactive:false,onEachFeature:(f,l)=>{tL[f.properties.name]=l;}}).addTo(map);
+L.geoJSON({type:'FeatureCollection',features:D.counties.features.filter(f=>f.properties.name.startsWith('嘉義'))},{style:{fill:false,color:'#22302a',weight:3,dashArray:'10 4 2 4'},interactive:false}).addTo(map);
+const labL=L.layerGroup(TS.map(t=>L.tooltip({permanent:true,direction:'center',className:'tl',interactive:false}).setLatLng(tL[t.t].getBounds().getCenter()).setContent(esc(t.t)))).addTo(map);
+map.fitBounds(townL.getBounds(),{padding:[8,8]});
+const ST={k:'gap',sel:null};
+let curScale=null;
+function colorFor(p){const m=th(ST.k),v=m.lv==='v'?p[ST.k]:T[p.t][ST.k];return m.c(tn(m,v,curScale[0],curScale[1]));}
+function restyleOne(l){const p=l.feature.properties,m=th(ST.k);l.setStyle({fillColor:colorFor(p),fillOpacity:.92,color:m.lv==='v'?'rgba(255,255,255,.6)':'rgba(255,255,255,0)',weight:.6});}
+function restyle(){const m=th(ST.k),vals=m.lv==='v'?V.map(v=>v[ST.k]):TS.map(t=>t[ST.k]);curScale=rng(m,vals);
+ villL.eachLayer(restyleOne);
+ document.querySelectorAll('#themes input').forEach(i=>i.checked=i.value===ST.k);
+ const mx=Math.max(...vals);$('ends').innerHTML=`<span>${esc(m.f(m.inv?curScale[1]:curScale[0]))}</span><span>${esc(m.f(m.inv?curScale[0]:curScale[1]))}${m.max&&mx>m.max?'＋':''}</span>`;
+ const ends=$('ends');document.querySelector(`#themes input[value="${ST.k}"]`).closest('label').after(ends);
+ const srt=[...TS].sort((a,b)=>m.inv?a[ST.k]-b[ST.k]:b[ST.k]-a[ST.k]),top=Math.max(...TS.map(t=>t[ST.k]));
+ $('rkT').innerHTML=`排行<small>${esc(m.n)}${m.lv==='v'?'・人口加權':''}${m.inv?'・由少到多':''}</small>`;
+ $('rk').innerHTML=srt.map(t=>`<button type="button" data-t="${esc(t.t)}" aria-current="${t.t===ST.sel}"><span>${esc(nm(t))}</span><i style="width:${Math.max(3,t[ST.k]/top*100)}%"></i><em>${esc(m.f(t[ST.k]))}</em></button>`).join('');
+ try{localStorage.setItem('cy-med-th',ST.k);}catch(e){}}
+$('themes').addEventListener('change',e=>{if(e.target.name==='th'){ST.k=e.target.value;restyle();}});
+try{const s=localStorage.getItem('cy-med-th');if(th(s))ST.k=s;}catch(e){}
+
+const hIcon=h=>{const c=h.er?LVC[h.lv]:'#7b8279',s=h.lv==='重度'?22:h.er?18:13;return L.divIcon({className:'',iconSize:[s,s],iconAnchor:[s/2,s/2],html:`<svg viewBox="0 0 20 20" width="${s}" height="${s}"><rect x="1" y="1" width="18" height="18" fill="${c}" stroke="#fff" stroke-width="2"/><path d="M8 4h4v4h4v4h-4v4H8v-4H4V8h4z" fill="#fff"/></svg>`});};
+const hospL=L.layerGroup(D.hosp.map(h=>{const m=L.marker([h.lat,h.lon],{icon:hIcon(h),zIndexOffset:h.er?1000:400,title:h.n});
+ m.bindPopup(`<b>${esc(h.n)}</b><br>${h.er?`急救責任醫院・${esc(h.lv)}級`:'非急救責任醫院'}${h.cls?'・健保'+esc(h.cls):''}<br>${esc(h.a||'')}${h.p?'<br>電話 '+esc(h.p):''}`);
+ if(h.lv==='重度'||(h.er&&h.cty==='嘉義縣')){const W=h.lon<120.27;m.bindTooltip(esc(short(h.n)),{permanent:true,direction:W?'left':'right',offset:W?[-12,0]:[12,0],className:'hl'});}
+ h.m=m;return m;})).addTo(map);
+const clinL=L.layerGroup(D.clin.map(c=>{const m=L.circleMarker([c.lat,c.lon],{radius:3,color:'#fff',weight:.8,fillColor:'#24606e',fillOpacity:1});m.bindPopup(`<b>${esc(c.n)}</b><br>${esc(c.a)}<br>電話 ${esc(c.p)}`);c.m=m;return m;}));
+const lineL=L.layerGroup().addTo(map);
+function showVill(p,ll){const t=T[p.t],e=D.hosp[p.er],s=D.hosp[p.sv];ll=ll||L.latLng(p.c[1],p.c[0]);ST.sel=p.t;lineL.clearLayers();
+ L.polyline([ll,[s.lat,s.lon]],{color:'#c4302b',weight:3,dashArray:'9 5'}).addTo(lineL);
+ if(p.er!==p.sv)L.polyline([ll,[e.lat,e.lon]],{color:'#d98a2b',weight:2.5,dashArray:'2 5'}).addTo(lineL);
+ L.circleMarker(ll,{radius:6,color:'#22302a',weight:2,fillColor:'#fff',fillOpacity:1}).addTo(lineL);
+ $('info').innerHTML=`<h3>${esc(nm(t))}　${esc(p.v)}</h3><p class="s">村里人口 ${f0(p.pop)}・65 歲以上 ${f1(p.oldP)}%</p>
+ ${p.er!==p.sv?`<p class="route o">最近急診　${esc(short(e.n))}（${esc(e.lv)}級）<br><b>${Math.round(p.erT)} 分鐘</b>・${p.erD} 公里</p>`:''}
+ <p class="route">重度級醫院　${esc(short(s.n))}<br><b>${Math.round(p.svT)} 分鐘</b>・${p.svD} 公里</p>
+ <dl><dt>${esc(nm(t))}人口</dt><dd>${f0(t.pop)}</dd><dt>65 歲以上</dt><dd>${f1(t.oldP)}%</dd><dt>西醫／牙醫／中醫診所</dt><dd>${t.west}／${t.dent}／${t.chin}</dd><dt>每萬人西醫診所</dt><dd>${f1(t.westK)}</dd><dt>健保藥局</dt><dd>${t.pharm}（每萬人 ${f1(t.pharmK)}）</dd><dt>缺口指數</dt><dd>${t.gap}／100</dd></dl>`;
+ restyle();}
+const tog=(id,l)=>$(id).addEventListener('change',e=>e.target.checked?l.addTo(map):map.removeLayer(l));tog('showH',hospL);tog('showC',clinL);tog('showL',labL);
+document.addEventListener('click',e=>{const b=e.target.closest('.rk [data-t]');if(!b)return;const t=T[b.dataset.t];map.flyToBounds(tL[t.t].getBounds(),{padding:[30,30],duration:.5});
+ const vs=V.filter(v=>v.t===t.t),best=vs.reduce((a,c)=>c.pop>a.pop?c:a);showVill(best);});
+const items=[...D.hosp.map(h=>({n:h.n,s:h.er?h.lv+'級急救醫院':'醫院',x:h.a,go:()=>{map.flyTo([h.lat,h.lon],14,{duration:.5});setTimeout(()=>h.m.openPopup(),550);}})),
+ ...D.clin.map(c=>({n:c.n,s:c.t+'・診所',x:c.a,go:()=>{if(!map.hasLayer(clinL)){$('showC').checked=true;clinL.addTo(map);}map.flyTo([c.lat,c.lon],15,{duration:.5});setTimeout(()=>c.m.openPopup(),550);}})),
+ ...TS.map(t=>({n:nm(t),s:'鄉鎮市區',go:()=>map.flyToBounds(tL[t.t].getBounds(),{padding:[20,20],duration:.5})})),
+ ...V.map(v=>({n:v.v,s:nm(T[v.t]),go:()=>{map.flyTo([v.c[1],v.c[0]],13,{duration:.5});showVill(v);}}))];
+let hits=[];
+$('q').addEventListener('input',e=>{const q=e.target.value.trim();hits=q?items.filter(i=>(i.n+i.s+(i.x||'')).includes(q)).slice(0,10):[];
+ $('hits').innerHTML=hits.map((h,i)=>`<li><button type="button" data-i="${i}"><span>${esc(h.n)}</span><small>${esc(h.s)}</small></button></li>`).join('')+(q&&!hits.length?'<li style="font-size:14px;color:var(--sub);padding:6px 4px">找不到</li>':'');});
+$('hits').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;hits[+b.dataset.i].go();$('hits').innerHTML='';$('q').value='';});
+restyle();
+
+// ---------- notes ----------
+function dotPlot(el,{k,fmt,ref,refLab,lo,hi,step}){const rows=[...TS].sort((a,b)=>b[k]-a[k]),rh=21,L=96,R=52,top=14,h=top+rows.length*rh+22;
+ const draw=()=>{const w=el.clientWidth||500,x=v=>L+(v-lo)/(hi-lo)*(w-L-R),ticks=[];for(let v=lo;v<=hi+1e-9;v+=step)ticks.push(v);
+  el.innerHTML=`<svg width="${w}" height="${h}" role="img">${ticks.map(v=>`<line x1="${x(v)}" x2="${x(v)}" y1="${top}" y2="${h-20}" stroke="var(--hair)"/><text x="${x(v)}" y="${h-5}" font-size="11.5" text-anchor="middle" style="fill:var(--sub)">${esc(fmt(v,1))}</text>`).join('')}
+  ${ref!=null?`<line x1="${x(ref)}" x2="${x(ref)}" y1="${top-10}" y2="${h-20}" stroke="var(--red)" stroke-dasharray="3 3"/><text x="${x(ref)+4}" y="${top-2}" font-size="11.5" style="fill:var(--red)">${esc(refLab)}</text>`:''}
+  ${rows.map((t,i)=>{const y=top+i*rh+rh/2,c=t.cty==='嘉義市';return`<text x="${L-8}" y="${y+4}" font-size="12.5" text-anchor="end" ${c?'font-weight="700"':''}>${esc(nm(t))}</text><line x1="${L}" x2="${x(t[k])}" y1="${y}" y2="${y}" stroke="var(--hair)"/><circle cx="${x(t[k])}" cy="${y}" r="5" style="fill:${c?'var(--sheet)':'var(--ink)'};stroke:var(--ink)" stroke-width="1.8"/><text x="${x(t[k])+9}" y="${y+4}" font-size="11.5" style="fill:var(--sub)">${esc(fmt(t[k]))}</text>`;}).join('')}</svg>`;};
+ draw();const ro=new ResizeObserver(draw);ro.observe(el);}
+const ag=[...TS].sort((a,b)=>b.oldP-a.oldP),sup=TS.filter(t=>t.oldP>=20).length,mtn=TS.filter(t=>t.svT>60),gp=[...TS].sort((a,b)=>b.gap-a.gap),wk=[...TS].sort((a,b)=>a.westK-b.westK),nph=TS.filter(t=>t.pharm===0),lowph=[...TS].sort((a,b)=>a.pharmK-b.pharmK).filter(t=>t.pharm>0);
+$('lead').textContent=`嘉義縣市共 ${f0(SA.tot)} 人。市區每萬人有 ${f1(SY.westK)} 間西醫診所，縣只有 ${f1(SC.westK)} 間；縣裡的長輩更多，離能救心肌梗塞的醫院也更遠。`;
+$('t1').textContent=`65 歲以上占 ${f1(SA.oldP)}%，嘉義縣 ${f1(SC.oldP)}%、嘉義市 ${f1(SY.oldP)}%。20 個鄉鎮市區有 ${sup} 個超過 20%（超高齡社會）。${ag[0].t}、${ag[1].t}、${ag[2].t}超過 30%，最年輕的是${nm(ag[ag.length-1])}。`;
+dotPlot($('fig1'),{k:'oldP',fmt:(v,a)=>a?Math.round(v)+'%':f1(v)+'%',ref:20,refLab:'超高齡 20%',lo:10,hi:35,step:5});
+$('t2').textContent=`嘉義市住了 ${Math.round(SY.tot/SA.tot*100)}% 的人，卻有 ${Math.round(SY.west/SA.west*100)}% 的西醫診所、${Math.round(SY.dent/SA.dent*100)}% 的牙醫診所。縣內最少的是${wk[0].t}，每萬人 ${f1(wk[0].westK)} 間。${nph.map(t=>t.t).join('、')}${nph.length?'沒有健保藥局，':''}${lowph.slice(0,2).map(t=>t.t).join('、')}每萬人不到 1 間。`;
+dotPlot($('fig2'),{k:'westK',fmt:(v,a)=>a?String(Math.round(v)):f1(v),ref:SA.westK,refLab:'平均 '+f1(SA.westK),lo:0,hi:10,step:2});
+$('t3').textContent=`9 間急救責任醫院有 5 間在嘉義市；能處理心肌梗塞、中風、重大外傷的重度級只有嘉義長庚、大林慈濟、嘉義基督教醫院 3 間。`;
+const BC=['#3d6b4f','#d9a33a','#c9572f','#6d1a0e'],BN=['15 分內','15–30 分','30–60 分','60 分以上'];
+const bar=(s,k)=>`<div class="bar">${s.bucket.map((b,i)=>`<i style="background:${BC[i]};width:${b[k]}%" title="${BN[i]} ${f1(b[k])}%">${b[k]>=8?Math.round(b[k])+'%':''}</i>`).join('')}</div>`;
+$('strip').innerHTML=[['嘉義縣・最近急診',SC,'er'],['嘉義縣・重度級',SC,'sv'],['嘉義市・最近急診',SY,'er'],['嘉義市・重度級',SY,'sv']].map(([n,s,k])=>`<span>${n}</span>${bar(s,k)}`).join('');
+$('keys').innerHTML=BN.map((n,i)=>`<span style="--c:${BC[i]}">${n}</span>`).join('');
+$('t3b').textContent=`嘉義縣約 ${f1(SC.far30/1e4)} 萬人開車超過 30 分鐘才到得了重度級醫院；${mtn.map(t=>`${t.t}平均 ${Math.round(t.svT)} 分`).join('、')}，最遠的${[...V].sort((a,b)=>b.svT-a.svT)[0].v}要 ${Math.round([...V].sort((a,b)=>b.svT-a.svT)[0].svT)} 分鐘。`;
+$('t4').textContent=`65 歲以上比例、到重度級醫院時間、每萬人西醫診所三項換成百分位後平均（0–100）。${gp[0].t}最高（${gp[0].gap}），${gp[1].t}、${gp[2].t}次之；嘉義市兩區最低。`;
+dotPlot($('fig4'),{k:'gap',fmt:v=>String(Math.round(v)),lo:0,hi:100,step:20});
+const cols=[['t','鄉鎮市區'],['pop','人口'],['oldP','65歲以上'],['west','西醫'],['westK','西醫/萬人'],['dent','牙醫'],['chin','中醫'],['pharm','藥局'],['pharmK','藥局/萬人'],['svT','到重度級'],['gap','缺口']];
+let sk='gap',sd=-1;
+function drawTbl(){const low=k=>new Set([...TS].sort((a,b)=>a[k]-b[k]).slice(0,3).map(t=>t.t)),L3={westK:low('westK'),pharmK:low('pharmK')};
+ const rows=[...TS].sort((a,b)=>sk==='t'?nm(a).localeCompare(nm(b))*sd:(a[sk]-b[sk])*sd),fm=(k,v)=>k==='oldP'?f1(v)+'%':k==='svT'?Math.round(v)+' 分':/K$/.test(k)?f1(v):f0(v);
+ $('tbl').innerHTML=`<thead><tr>${cols.map(([k,n])=>`<th data-k="${k}" ${k===sk?`aria-sort="${sd>0?'ascending':'descending'}"`:''}>${n}${k===sk?(sd>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(t=>`<tr class="${t.cty==='嘉義市'?'city':''}">${cols.map(([k])=>k==='t'?`<td>${esc(nm(t))}</td>`:`<td class="${L3[k]&&L3[k].has(t.t)?'lo':''}">${fm(k,t[k])}</td>`).join('')}</tr>`).join('')}</tbody>`;}
+$('tbl').addEventListener('click',e=>{const h=e.target.closest('th[data-k]');if(!h)return;const k=h.dataset.k;if(k===sk)sd=-sd;else{sk=k;sd=k==='t'?1:-1;}drawTbl();});drawTbl();
+const lowP=TS.filter(t=>t.cty==='嘉義縣'&&t.pharmK<1.6).map(t=>t.t);
+$('recs').innerHTML=[
+ ['山區先求穩住',`${mtn.map(t=>t.t).join('、')}到重度級醫院超過一小時，空中轉診、救護車常駐和遠距會診比蓋大醫院實際。`],
+ ['偏鄉補藥局',`${lowP.join('、')}每萬人不到 1.6 間健保藥局，可靠巡迴醫療、送藥到宅或衛生所延長調劑。`],
+ ['高齡鄉鎮照顧在地化',`${ag.slice(0,3).map(t=>t.t).join('、')}三成以上是長者，慢性病照護、居家醫療和長照據點應優先設置。`],
+ ['縣市一起規劃','急救醫院一半以上在嘉義市，縣民高度依賴市區，資源配置不能只看行政界線。']
+].map(([b,p])=>`<li><b>${esc(b)}</b>：${esc(p)}</li>`).join('');
+
+
+// ---------- 圖說 dialog ----------
+{const D=$('dlg'),T=['高齡','診所分布','車程','缺口','鄉鎮一覽表','建議','來源與方法'];let cur=1;
+ const show=n=>{cur=(n+6)%7+1;D.querySelectorAll('.pane').forEach(p=>p.hidden=+p.dataset.p!==cur);$('lead').hidden=cur!==1;
+  const h=D.querySelector(`.pane[data-p="${cur}"] h3 span`);$('dlgT').innerHTML=`<b>${cur<7?cur:'※'}</b>${esc(h?h.textContent:T[cur-1])}`;
+  D.querySelector('.dbody').scrollTop=0;};
+ document.querySelectorAll('.dbar button').forEach(b=>b.addEventListener('click',()=>{show(+b.dataset.p);if(!D.open)D.showModal();}));
+ $('dlgX').onclick=()=>D.close();$('dPrev').onclick=()=>show(cur-1);$('dNext').onclick=()=>show(cur+1);
+ D.addEventListener('click',e=>{if(e.target===D)D.close();});}
+// ---------- game ----------
+function openGame(){const f=$('gameFrame');if(!f.src)f.src='game.html';$('gameOv').hidden=false;f.focus();}
+function closeGame(){$('gameOv').hidden=true;$('playBtn').focus();}
+$('playBtn').addEventListener('click',openGame);$('closeGame').addEventListener('click',closeGame);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('gameOv').hidden)closeGame();});
+}
+</script>
+</body>
+</html>

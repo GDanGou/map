@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>嘉義急救線</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{--ink:#1b2330;--paper:#efe8d6;--fog:#1d2430;--signal:#e2483c;--amber:#f2b33d;--muted:#8a94a3;--good:#8fe3a1;
+--fd:"Noto Serif TC","Songti TC",serif;--fb:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--fog);color:var(--paper);font-family:var(--fb);touch-action:none;-webkit-user-select:none;user-select:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;pointer-events:none;font-variant-numeric:tabular-nums;z-index:2}
+#hudL{top:calc(env(safe-area-inset-top,0px) + 10px);left:max(12px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:4px;background:rgba(27,35,48,.82);border:1px solid rgba(239,232,214,.18);border-radius:6px;padding:8px 10px;min-width:150px}
+#shiftLbl{font-size:12px;color:#c5ccd6}
+#score{font-size:22px;font-weight:700;line-height:1.1}
+#lives{font-size:16px;letter-spacing:2px;color:var(--signal)}
+#money{font-size:13px;color:var(--amber)}
+#tbar{height:6px;background:rgba(239,232,214,.15);border-radius:3px;overflow:hidden}#tbar i{display:block;height:100%;background:var(--paper)}
+#goal{font-size:12px;color:#c5ccd6}
+#combo{font-size:13px;color:var(--good);font-weight:700}
+#status{top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);background:rgba(27,35,48,.85);border:1px solid rgba(239,232,214,.18);padding:6px 12px;border-radius:6px;font-size:14px;white-space:nowrap;max-width:calc(100vw - 360px);overflow:hidden;text-overflow:ellipsis}
+#event{top:calc(env(safe-area-inset-top,0px) + 50px);left:50%;transform:translateX(-50%);background:rgba(226,72,60,.92);color:#fff;padding:4px 12px;border-radius:4px;font-size:13px;font-weight:700;white-space:nowrap}
+#event:empty{display:none}
+#mini{top:calc(env(safe-area-inset-top,0px) + 10px);right:max(12px,env(safe-area-inset-right,0px));width:170px;border:1px solid rgba(239,232,214,.35);border-radius:4px;background:var(--fog)}
+#toast{position:fixed;left:50%;top:28%;transform:translate(-50%,-50%);font-family:var(--fd);font-weight:900;font-size:24px;text-shadow:0 2px 0 var(--ink),0 0 18px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .25s;z-index:3;text-align:center;white-space:nowrap;max-width:94vw}
+[hidden]{display:none!important}
+#npc{position:fixed;z-index:2;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;gap:10px;align-items:center;background:rgba(27,35,48,.94);border:1px solid rgba(239,232,214,.2);border-left:4px solid var(--c,#f2b33d);border-radius:6px;padding:8px 12px 8px 8px;max-width:min(380px,calc(100vw - 150px))}
+#npc img{width:60px;height:60px;border-radius:4px;flex:none;background:var(--paper)}
+#npc .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+#npc .nm{font-weight:700;font-size:14px}
+#npc .chip{font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px;background:var(--c,#f2b33d);color:var(--ink);margin-left:6px;vertical-align:1px}
+#npc .rule{font-size:12px;color:#c5ccd6}
+#npc .say{font-size:12.5px;font-family:var(--fd)}
+#npc button{pointer-events:auto;margin-top:4px;background:#5fb3ff;color:var(--ink);border:0;border-radius:4px;font:700 13px var(--fb);padding:6px 10px;cursor:pointer;min-height:36px}
+.btns{position:fixed;z-index:2;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;gap:10px}
+.btns button{width:76px;height:76px;border-radius:50%;border:3px solid rgba(239,232,214,.6);background:rgba(226,72,60,.9);color:#fff;font:700 14px/1.2 var(--fb);cursor:pointer;position:relative;overflow:hidden}
+.btns button:disabled{background:rgba(80,88,100,.85);color:#c5ccd6}
+.btns button i{position:absolute;left:0;bottom:0;width:100%;background:rgba(255,255,255,.25)}
+.btns small{display:block;font-size:11px;font-weight:400}
+.act{position:fixed;z-index:2;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 104px);display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.act .meter{position:relative;width:170px;height:20px;background:rgba(27,35,48,.9);border:2px solid var(--paper);border-radius:10px;overflow:hidden}
+.act .meter i{position:absolute;top:0;bottom:0;background:rgba(143,227,161,.75)}
+.act .meter b{position:absolute;top:-2px;bottom:-2px;width:4px;background:#fff;box-shadow:0 0 6px #fff}
+.act button{min-width:120px;height:56px;border-radius:28px;border:3px solid var(--paper);background:#2e8b57;color:#fff;font:700 16px var(--fb);cursor:pointer}
+.act small{font-size:12px;color:#c5ccd6;text-shadow:0 1px 2px #000}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;background:rgba(18,23,31,.74);z-index:5;padding:16px;overflow:auto}
+.card{background:var(--paper);color:var(--ink);max-width:520px;width:100%;border-radius:4px;padding:24px 22px 20px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:12px;
+ background-image:linear-gradient(rgba(27,35,48,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(27,35,48,.06) 1px,transparent 1px);background-size:24px 24px;max-height:calc(100vh - 32px);overflow:auto}
+.card .eyebrow{font-size:13px;color:#6b5f4b}
+.card h1{font-family:var(--fd);font-weight:900;font-size:38px;margin:0;line-height:1.1}
+.card h1 span{color:var(--signal)}
+.card h2{font-family:var(--fd);font-weight:900;font-size:28px;margin:0;line-height:1.2}
+.card p{margin:0;font-size:14px;line-height:1.7}
+.card button.go{font-family:var(--fb);font-weight:700;font-size:17px;background:var(--signal);color:#fff;border:0;border-radius:4px;padding:12px 18px;cursor:pointer;min-height:48px}
+.card button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.ails{display:grid;gap:4px;margin:0;padding:0;list-style:none;font-size:13px;line-height:1.5}
+.ails li{display:grid;grid-template-columns:84px 1fr;gap:8px;align-items:baseline}
+.ails b{font-size:12px;border-radius:3px;padding:1px 0;text-align:center;color:var(--ink)}
+.lv{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px}
+.lv i{display:inline-block;width:11px;height:11px;margin-right:4px;vertical-align:-1px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-variant-numeric:tabular-nums}
+.stats div{border-top:2px solid var(--ink);padding-top:6px}
+.stats b{display:block;font-size:22px}
+.stats span{font-size:12px;color:#6b5f4b}
+.shop{display:grid;gap:8px}
+.shop button{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;background:#fffaf0;border:2px solid var(--ink);border-radius:4px;padding:8px 10px;font:14px var(--fb);color:var(--ink);cursor:pointer;min-height:56px}
+.shop button b{font-size:15px}
+.shop button em{font-style:normal;font-weight:700;color:#9a6a00;grid-row:1/3;grid-column:2;align-self:center}
+.shop button small{color:#6b5f4b;font-size:12.5px}
+.shop button:disabled{opacity:.45;cursor:default}
+.shop button.own{border-color:#4c9a6a;background:#eef7ee}
+.album{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;max-height:190px;overflow:auto}
+.album figure{margin:0;text-align:center;font-size:11px;line-height:1.3;color:#4a4338}
+.album img{width:56px;height:56px;border-radius:4px;display:block;margin:0 auto 3px;border:2px solid var(--ink)}
+.real{font-size:13px;background:#fff;border-left:4px solid var(--signal);padding:8px 10px;line-height:1.6}
+@media (max-width:640px){#mini{width:112px}#status{font-size:12.5px;max-width:calc(100vw - 150px);left:auto;right:max(12px,env(safe-area-inset-right,0px));transform:none;top:calc(env(safe-area-inset-top,0px) + 96px)}#event{top:calc(env(safe-area-inset-top,0px) + 130px)}#hudL{min-width:120px}#score{font-size:18px}.btns button{width:64px;height:64px;font-size:12px}.card h1{font-size:30px}#npc{bottom:calc(env(safe-area-inset-bottom,0px) + 90px);max-width:calc(100vw - 24px)}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud" id="hudL"><div id="shiftLbl">第 1 班</div><div id="score">0</div><div id="tbar"><i></i></div><div id="goal"></div><div id="lives">♥♥♥</div><div id="money">經費 0</div><div id="combo"></div></div>
+<div class="hud" id="status">待命中</div>
+<div class="hud" id="event"></div>
+<canvas class="hud" id="mini" width="340" height="210"></canvas>
+<div id="npc" hidden><img id="npcImg" alt=""><div class="tx"><div class="nm"><span id="npcName"></span><span class="chip" id="npcAil"></span></div><div class="rule" id="npcRule"></div><div class="say" id="npcSay"></div><button type="button" id="heliBtn" hidden>派直升機（剩 <span id="heliN">1</span>）</button></div></div>
+<div class="act" id="act" hidden><small id="actHint">綠色區按下去</small><div class="meter"><i id="actZone"></i><b id="actNeedle"></b></div><button type="button" id="actBtn">壓胸</button></div>
+<div class="btns"><button type="button" id="boostBtn">警笛<small>空白鍵</small><i id="boostFill"></i></button></div>
+<div id="toast"></div>
+
+<div class="overlay" id="startOv">
+ <div class="card">
+  <div class="eyebrow">嘉義縣市 · 119 救護值班</div>
+  <h1>嘉義<span>急救線</span></h1>
+  <p>這是嘉義縣市的真實地圖，9 間急救責任醫院都在原本的位置。病患從真實的村里打電話進來，長輩多的地方，心臟病和中風也多。</p>
+  <div class="lv"><span><i style="background:#e2483c"></i>重度級：什麼都能救</span><span><i style="background:#f08a24"></i>中度級</span><span><i style="background:#e7b520"></i>一般級：只收輕症</span></div>
+  <ul class="ails" id="ailList"></ul>
+  <p style="font-size:13px">新玩法：心肌梗塞、中風、車禍傷患上車後，抓準節奏按<b>急救鈕（C 鍵）</b>可以多撐幾秒。路上撿<b>雞肉飯</b>（病患全部 +10 秒）、<b>咖啡</b>（警笛充飽）、<b>方塊酥</b>（經費）。小心路上的車，開警笛他們會讓路。</p>
+  <p style="font-size:13px">每班 2 分鐘，達成目標拿經費，下班後可以升級救護車。漏接 3 位就結束。<b>空白鍵或右下按鈕</b>開警笛加速。方向鍵／WASD 開車，手機按住畫面拖曳。</p>
+  <button class="go" id="startBtn" type="button">開始值班</button>
+ </div>
+</div>
+<div class="overlay" id="shopOv" hidden>
+ <div class="card">
+  <div class="eyebrow" id="shopEye">下班了</div>
+  <h2 id="shopH">第 1 班結束</h2>
+  <p id="shopP"></p>
+  <div class="real" id="shopReal"></div>
+  <p style="font-weight:700">用經費升級（目前 <span id="shopMoney">0</span>）</p>
+  <div class="shop" id="shop"></div>
+  <button class="go" id="nextBtn" type="button">開始下一班</button>
+ </div>
+</div>
+<div class="overlay" id="endOv" hidden>
+ <div class="card">
+  <div class="eyebrow">勤務結束</div>
+  <h2>今晚辛苦了</h2>
+  <div class="stats"><div><b id="sScore">0</b><span>分數</span></div><div><b id="sSaved">0</b><span>送達病患</span></div><div><b id="sShift">1</b><span>撐到第幾班</span></div></div>
+  <p id="sBest"></p>
+  <div class="real" id="sReal"></div>
+  <p style="font-size:13px;font-weight:700">今晚的感謝牆</p>
+  <div class="album" id="album"></div>
+  <button class="go" id="againBtn" type="button">再值一次班</button>
+ </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(()=>{
+const D=window.MAPDATA;
+const $=id=>document.getElementById(id);
+// ---------- geography ----------
+const LON0=120.08,LON1=120.86,LAT0=23.665,LAT1=23.235,KM=34,KX=111.32*Math.cos(23.45*Math.PI/180);
+const W=Math.round((LON1-LON0)*KX*KM),H=Math.round((LAT0-LAT1)*111*KM);
+const TS=10,GW=Math.ceil(W/TS),GH=Math.ceil(H/TS);
+const proj=(lon,lat)=>[(lon-LON0)*KX*KM,(LAT0-lat)*111*KM];
+const unproj=(x,y)=>[LON0+x/(KX*KM),LAT0-y/(111*KM)];
+const short=n=>n.replace(/^.*?財團法人/,'').replace(/^天主教/,'').replace(/^衛生福利部/,'部立').replace(/^臺中榮民總醫院/,'榮總').replace(/紀念醫院$/,'').replace(/醫院$/,'').replace(/基督教/,'基');
+const LVC={重度:'#e2483c',中度:'#f08a24',一般:'#e7b520'};
+const HOSP=D.hosp.filter(h=>h.er).map(h=>{const[x,y]=proj(h.lon,h.lat);return{...h,s:short(h.n),x,y};});
+const TOWNS=D.T.map(t=>{const vs=D.vill.features.filter(f=>f.properties.t===t.t).map(f=>f.properties);let sx=0,sy=0,sp=0;for(const v of vs){sx+=v.c[0]*v.pop;sy+=v.c[1]*v.pop;sp+=v.pop;}const[x,y]=proj(sx/sp,sy/sp);return{n:t.t,cty:t.cty,x,y,oldP:t.oldP,mtn:['阿里山鄉','大埔鄉','番路鄉','梅山鄉'].includes(t.t)};});
+const VILL=D.vill.features.map(f=>{const p=f.properties,[x,y]=proj(p.c[0],p.c[1]);return{t:p.t,v:p.v,x,y,pop:p.pop,oldP:p.oldP,svT:p.svT};});
+const T={FIELD:0,HILL:1,WATER:2,SEA:3,TOWN:4,OUT:5};
+const SPEED=[0.5,0.34,0.22,0.15,0.8,0.42];
+const MAXV=190;
+
+const cv=$('game'),ctx=cv.getContext('2d'),mini=$('mini'),mctx=mini.getContext('2d');
+let vw=0,vh=0,dpr=1,scale=1;
+function resize(){dpr=Math.min(2,window.devicePixelRatio||1);vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;scale=Math.max(0.7,Math.min(1.4,Math.min(vw,vh)/560));}
+addEventListener('resize',resize);resize();
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function makeNoise(rng,cell){const gw=Math.ceil(W/cell)+2,gh=Math.ceil(H/cell)+2,v=new Float32Array(gw*gh);for(let i=0;i<v.length;i++)v[i]=rng();
+ return(x,y)=>{const fx=x/cell,fy=y/cell,ix=Math.floor(fx),iy=Math.floor(fy);let tx=fx-ix,ty=fy-iy;tx=tx*tx*(3-2*tx);ty=ty*ty*(3-2*ty);const a=v[iy*gw+ix],b=v[iy*gw+ix+1],c=v[(iy+1)*gw+ix],d=v[(iy+1)*gw+ix+1];return a+(b-a)*tx+(c-a)*ty+(a-b-c+d)*tx*ty;}}
+
+let terr,road,seen,townOf,terrCv,fogCv,fctx,miniBase,roads,seenCount;
+const ringPath=(g,geom,s)=>{for(const poly of (geom.type==='Polygon'?[geom.coordinates]:geom.coordinates))for(const r of poly){r.forEach((p,i)=>{const[x,y]=proj(p[0],p[1]);i?g.lineTo(x*s,y*s):g.moveTo(x*s,y*s);});g.closePath();}};
+function buildWorld(seed){
+ const rng=mulberry(seed),n1=makeNoise(rng,160),n2=makeNoise(rng,44);
+ // rasterise real boundaries into a tile mask: R = town index+1, G = 1 for neighbouring land
+ const mk=document.createElement('canvas');mk.width=GW;mk.height=GH;const m=mk.getContext('2d',{willReadFrequently:true});
+ m.fillStyle='rgb(0,0,0)';m.fillRect(0,0,GW,GH);
+ for(const f of D.counties.features){if(f.properties.name.startsWith('嘉義'))continue;m.fillStyle='rgb(0,255,0)';m.beginPath();ringPath(m,f.geometry,1/TS);m.fill('evenodd');}
+ D.towns.features.forEach(f=>{const i=TOWNS.findIndex(t=>t.n===f.properties.name);m.fillStyle=`rgb(${i+1},0,0)`;m.beginPath();ringPath(m,f.geometry,1/TS);m.fill('evenodd');});
+ const md=m.getImageData(0,0,GW,GH).data;
+ terr=new Uint8Array(GW*GH);road=new Uint8Array(GW*GH);seen=new Uint8Array(GW*GH);townOf=new Int8Array(GW*GH).fill(-1);seenCount=0;
+ const elevArr=new Float32Array(GW*GH);
+ for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i,r=md[k*4],g=md[k*4+1],x=i*TS+5,y=j*TS+5,[lon]=unproj(x,y),n=.65*n1(x,y)+.35*n2(x,y);
+  const elev=(lon-120.47)/0.09+(n-.5)*1.3;elevArr[k]=elev;
+  let t;if(r>0&&r<=TOWNS.length){townOf[k]=r-1;t=elev>0.15?T.HILL:T.FIELD;}else if(g>128)t=T.OUT;else t=T.SEA;
+  if(t!==T.SEA)for(const tw of TOWNS)if(Math.hypot(x-tw.x,y-tw.y)<(tw.cty==='嘉義市'?150:42)&&!(tw.mtn&&t===T.HILL&&tw.n==='阿里山鄉'))t=T.TOWN;
+  for(const h of HOSP)if(Math.hypot(x-h.x,y-h.y)<50)t=T.TOWN;
+  terr[k]=t;}
+ // roads between real town centres and hospitals
+ roads=[];const nodes=[...TOWNS.map(t=>[t.x,t.y]),...HOSP.map(h=>[h.x,h.y])];
+ const wig=(a,b,amp)=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(2,Math.round(d/22)),px=-(b[1]-a[1])/d,py=(b[0]-a[0])/d,ph=rng()*6,f=1+rng()*1.5,pts=[];
+  for(let i=0;i<=n;i++){const t=i/n,o=Math.sin(Math.PI*t)*amp*Math.sin(t*Math.PI*2*f+ph);pts.push([a[0]+(b[0]-a[0])*t+px*o,a[1]+(b[1]-a[1])*t+py*o]);}return pts;};
+ const kset=new Set();nodes.forEach((a,i)=>{nodes.map((b,j)=>({j,d:Math.hypot(b[0]-a[0],b[1]-a[1])})).filter(o=>o.j!==i).sort((p,q)=>p.d-q.d).slice(0,3).forEach(o=>{const key=Math.min(i,o.j)+'-'+Math.max(i,o.j);if(kset.has(key)||o.d>900)return;kset.add(key);
+  const mt=a[0]>proj(120.5,0)[0]||nodes[o.j][0]>proj(120.5,0)[0];roads.push({pts:wig(a,nodes[o.j],mt?60:25),main:!mt});});});
+ // freeway 1 and coastal highway 61, roughly where they really run
+ roads.push({pts:[[120.385,23.665],[120.405,23.58],[120.42,23.52],[120.405,23.45],[120.39,23.38],[120.37,23.30],[120.36,23.235]].map(p=>proj(...p)),main:true,hw:true});
+ roads.push({pts:[[120.20,23.665],[120.17,23.56],[120.155,23.47],[120.15,23.38],[120.16,23.30],[120.17,23.235]].map(p=>proj(...p)),main:true,hw:true});
+ // Alishan highway (台18) from Chiayi city east
+ roads.push({pts:wig(proj(120.47,23.48),proj(120.80,23.51),70),main:false});
+ const mark=(x,y)=>{const i=Math.floor(x/TS),j=Math.floor(y/TS);if(i>=0&&j>=0&&i<GW&&j<GH&&terr[j*GW+i]!==T.SEA)road[j*GW+i]=1;};
+ for(const r of roads)for(let s=1;s<r.pts.length;s++){const a=r.pts[s-1],b=r.pts[s],d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(d/3),px=-(b[1]-a[1])/d*3,py=(b[0]-a[0])/d*3;
+  for(let i=0;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n,y=a[1]+(b[1]-a[1])*i/n;mark(x,y);mark(x+px,y+py);mark(x-px,y-py);}}
+ for(const r of roads){r.cum=[0];for(let i=1;i<r.pts.length;i++)r.cum.push(r.cum[i-1]+Math.hypot(r.pts[i][0]-r.pts[i-1][0],r.pts[i][1]-r.pts[i-1][1]));r.len=r.cum[r.cum.length-1];}
+ // paint
+ terrCv=document.createElement('canvas');terrCv.width=W;terrCv.height=H;const g=terrCv.getContext('2d');
+ for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i,t=terr[k],x=i*TS,y=j*TS,v=n2((x*3.1)%W,(y*3.1)%H);let c;
+  if(t===T.SEA)c=`hsl(205,${36+v*6}%,${42+v*4}%)`;
+  else if(t===T.OUT)c=`hsl(60,8%,${46+v*5}%)`;
+  else if(t===T.HILL){const e=Math.min(2.4,Math.max(0,elevArr[k]));c=`hsl(${110-e*10},${24+v*8}%,${44-e*7+v*5}%)`;}
+  else if(t===T.TOWN)c=`hsl(40,${16+v*6}%,${78+v*4}%)`;
+  else c=(Math.floor(i/4)+Math.floor(j/3))%3===0?`hsl(78,${32+v*8}%,${60+v*6}%)`:`hsl(70,${34+v*8}%,${65+v*6}%)`;
+  g.fillStyle=c;g.fillRect(x,y,TS,TS);}
+ g.fillStyle='rgba(30,55,30,.45)';for(let k=0;k<9000;k++){const x=rng()*W,y=rng()*H,i=Math.floor(x/TS),j=Math.floor(y/TS);if(terr[j*GW+i]===T.HILL){g.beginPath();g.arc(x,y,1.6+rng()*1.8,0,7);g.fill();}}
+ g.fillStyle='rgba(120,100,80,.35)';for(const t of TOWNS)for(let k=0;k<(t.cty==='嘉義市'?160:30);k++){const a=rng()*7,r=10+rng()*(t.cty==='嘉義市'?140:40);g.fillRect(t.x+Math.cos(a)*r-3,t.y+Math.sin(a)*r-3,5+rng()*5,4+rng()*5);}
+ // county & town borders
+ g.lineJoin='round';g.setLineDash([8,6]);g.strokeStyle='rgba(60,50,40,.35)';g.lineWidth=1.5;for(const f of D.towns.features){g.beginPath();ringPath(g,f.geometry,1);g.stroke();}g.setLineDash([]);
+ g.lineCap='round';
+ for(const pass of[0,1])for(const r of roads){g.beginPath();r.pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
+  if(pass===0){g.strokeStyle='rgba(70,60,45,.55)';g.lineWidth=r.hw?13:r.main?10:8;}else{g.strokeStyle=r.hw?'#f7cf6a':r.main?'#f4e3b0':'#ece6d6';g.lineWidth=r.hw?8:r.main?6:4.5;}g.stroke();}
+ g.font='700 15px "Noto Serif TC",serif';g.textAlign='center';for(const t of TOWNS){g.fillStyle='rgba(40,32,24,.55)';g.fillText(t.cty==='嘉義市'?'嘉義市'+t.n:t.n,t.x,t.y-14);}
+ fogCv=document.createElement('canvas');fogCv.width=GW;fogCv.height=GH;fctx=fogCv.getContext('2d');fctx.fillStyle='rgba(29,36,48,.9)';fctx.fillRect(0,0,GW,GH);
+ miniBase=document.createElement('canvas');miniBase.width=340;miniBase.height=Math.round(340*H/W);miniBase.getContext('2d').drawImage(terrCv,0,0,miniBase.width,miniBase.height);mini.height=miniBase.height;
+}
+const tileAt=(x,y)=>{const i=Math.floor(x/TS),j=Math.floor(y/TS);if(i<0||j<0||i>=GW||j>=GH)return-1;return j*GW+i;};
+
+// ---------- input ----------
+const keys={};
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(e.key.startsWith('Arrow')||k===' ')e.preventDefault();if(k===' '&&running)boost();if(k==='h'&&running)heli();if((k==='c'||k==='enter')&&running)act();});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+let joy=null;
+cv.addEventListener('pointerdown',e=>{joy={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{if(joy&&e.pointerId===joy.id){joy.x=e.clientX;joy.y=e.clientY;}});
+const endJoy=e=>{if(joy&&e.pointerId===joy.id)joy=null;};cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
+function inputVec(){let dx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),dy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
+ if(dx||dy){const m=Math.hypot(dx,dy);return[dx/m,dy/m,1];}
+ if(joy){dx=joy.x-joy.ox;dy=joy.y-joy.oy;const m=Math.hypot(dx,dy);if(m>8)return[dx/m,dy/m,Math.min(1,m/55)];}
+ return[0,0,0];}
+let ac=null;
+function beep(f,d,type='square',v=0.05,slide=0){if(!ac)return;try{const o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.value=f;if(slide)o.frequency.linearRampToValueAtTime(f+slide,ac.currentTime+d);gn.gain.value=v;gn.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+d);o.connect(gn).connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}}
+
+// ---------- people ----------
+const ARCH={granny:{age:[70,90],hair:'bun',hc:'#cfcac2',f:1},grandpa:{age:[70,92],hair:'bald',hc:'#ddd8cf'},farmer:{age:[45,70],hair:'hat',hc:'#2b2520'},kid:{age:[5,11],hair:'kid',hc:'#1d1a18'},teen:{age:[15,19],hair:'short',hc:'#1d1a18'},woman:{age:[24,38],hair:'long',hc:'#2a1f1a',f:1},man:{age:[28,55],hair:'short',hc:'#241d18'},hiker:{age:[22,48],hair:'cap',hc:'#241d18'},rider:{age:[18,40],hair:'helmet',hc:'#241d18'}};
+const SEV=h=>h.lv==='重度',MID=h=>h.lv==='重度'||h.lv==='中度';
+const AIL={
+ heat:{n:'中暑',col:'#f2b33d',arch:['farmer','grandpa','teen','man'],say:['頭好暈…今天太陽好大','田裡太熱了，我站不起來…'],ok:()=>true,rule:'任一急救醫院',pts:100,w:2.4,old:.3},
+ asthma:{n:'氣喘發作',col:'#7fd0ff',arch:['kid','teen','granny'],say:['喘…喘不過氣…','吸入器用完了…'],ok:()=>true,rule:'任一急救醫院',pts:110,w:1.4,old:.4},
+ bone:{n:'跌倒骨折',col:'#b98cf0',arch:['granny','grandpa','kid','teen'],say:['在浴室滑倒了…腳不能動','開慢一點拜託！'],ok:()=>true,rule:'任一醫院 · 別開進田裡顛到',pts:150,bumpy:1,extra:6,w:2,old:1.4},
+ heart:{n:'心肌梗塞',col:'#e2483c',arch:['grandpa','granny','man','farmer'],say:['胸口好悶，像被石頭壓著…','心臟…好痛…'],ok:SEV,rule:'只能送重度級',act:'CPR 壓胸',pts:260,tm:.85,w:1.3,old:1.8,crit:1},
+ stroke:{n:'中風',col:'#ff6f91',arch:['grandpa','granny'],say:['阿公講話突然不清楚…','半邊手腳沒力…'],ok:SEV,rule:'只能送重度級 · 黃金時間短',act:'給氧氣',pts:280,tm:.75,w:1.1,old:2.2,crit:1},
+ trauma:{n:'車禍外傷',col:'#ff9a3c',arch:['rider','man','teen'],say:['機車被撞了…頭在流血','腳卡在車裡出不來！'],ok:MID,rule:'送中度級以上',act:'加壓止血',pts:200,w:1.3,old:.3,road:1},
+ snake:{n:'毒蛇咬傷',col:'#62c46e',arch:['hiker','farmer'],say:['被龜殼花咬到了！','草叢裡有蛇…腳好麻'],ok:SEV,rule:'送重度級打血清',pts:230,hill:1,extra:8,w:.9,old:.4},
+ labor:{n:'待產',col:'#ff8fb7',arch:['woman'],say:['羊水破了！快快快！','寶寶要出來了！'],ok:h=>h.lv==='重度'||(h.lv==='中度'&&!/榮總/.test(h.s)),rule:'有產房的重度／中度 · 來不及就車上接生',pts:160,birth:1,w:.8,old:.2}};
+$('ailList').innerHTML=Object.values(AIL).map(a=>`<li><b style="background:${a.col}">${a.n}</b><span>${a.rule}</span></li>`).join('');
+const SKIN=['#f1c9a5','#e6b48f','#cf9670','#f6d8bf'],SHIRT=['#3f7cc4','#d0573f','#4c9a6a','#8a5fb5','#e0a43a','#55606e','#2d8c8c'],SUR='陳林黃張李王吳劉蔡楊許鄭謝郭洪';
+const GIV={f:['美玲','淑芬','雅婷','秀英','怡君','佩珊','欣怡','麗華'],m:['志明','建宏','俊傑','家豪','文雄','冠宇','承恩','金水']};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function portrait(L,happy){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');
+ g.fillStyle=happy?'#e4f0d8':'#efe3d0';g.fillRect(0,0,96,96);g.fillStyle='rgba(27,35,48,.06)';for(let i=0;i<96;i+=8)g.fillRect(i,0,1,96);
+ g.fillStyle=L.shirt;g.beginPath();g.ellipse(48,104,38,30,0,0,7);g.fill();g.fillStyle=L.skin;g.fillRect(42,64,12,14);
+ if(L.hair==='long'){g.fillStyle=L.hc;g.beginPath();g.roundRect(24,24,48,54,18);g.fill();}
+ g.fillStyle=L.skin;g.beginPath();g.ellipse(48,47,20,23,0,0,7);g.fill();g.beginPath();g.arc(28,50,4.5,0,7);g.arc(68,50,4.5,0,7);g.fill();g.fillStyle=L.hc;
+ const top=()=>{g.beginPath();g.ellipse(48,33,22,14,0,Math.PI,0);g.fill();g.fillRect(26,31,44,5);};
+ if(L.hair==='short')top();else if(L.hair==='long'){top();g.fillRect(27,31,8,14);g.fillRect(61,31,8,14);}
+ else if(L.hair==='bun'){top();g.beginPath();g.arc(48,17,8,0,7);g.fill();}
+ else if(L.hair==='bald'){g.fillRect(27,40,5,12);g.fillRect(64,40,5,12);}
+ else if(L.hair==='kid'){top();if(L.f){g.beginPath();g.arc(25,40,7,0,7);g.arc(71,40,7,0,7);g.fill();}g.fillStyle='#f2c230';g.beginPath();g.ellipse(48,28,23,12,0,Math.PI,0);g.fill();g.fillRect(25,27,46,4);}
+ else if(L.hair==='hat'){top();g.fillStyle='#d9b45a';g.beginPath();g.moveTo(10,34);g.lineTo(48,6);g.lineTo(86,34);g.closePath();g.fill();g.strokeStyle='#a8833a';g.lineWidth=1.5;for(let i=-2;i<=2;i++){g.beginPath();g.moveTo(48,6);g.lineTo(48+i*16,33);g.stroke();}}
+ else if(L.hair==='cap'){top();g.fillStyle='#2f6f4f';g.beginPath();g.ellipse(48,30,22,13,0,Math.PI,0);g.fill();g.fillRect(48,27,30,5);}
+ else if(L.hair==='helmet'){g.fillStyle='#3f7cc4';g.beginPath();g.ellipse(48,32,25,19,0,Math.PI,0);g.fill();g.fillRect(23,30,50,6);g.fillStyle='rgba(255,255,255,.5)';g.fillRect(30,22,14,4);}
+ const ink='#2a2320';g.strokeStyle=ink;g.fillStyle=ink;g.lineWidth=2.2;g.lineCap='round';
+ if(happy){g.beginPath();g.arc(40,49,2.6,0,7);g.arc(56,49,2.6,0,7);g.fill();g.beginPath();g.arc(48,57,7,0.15*Math.PI,0.85*Math.PI);g.stroke();g.fillStyle='rgba(230,110,110,.35)';g.beginPath();g.arc(35,57,4,0,7);g.arc(61,57,4,0,7);g.fill();}
+ else{g.beginPath();g.moveTo(36,47);g.lineTo(43,50);g.moveTo(60,47);g.lineTo(53,50);g.stroke();g.beginPath();g.moveTo(35,41);g.lineTo(43,44);g.moveTo(61,41);g.lineTo(53,44);g.stroke();g.beginPath();g.ellipse(48,60,4,3,0,0,7);g.stroke();g.fillStyle='#7fc1ea';g.beginPath();g.moveTo(70,28);g.quadraticCurveTo(64,38,70,40);g.quadraticCurveTo(76,38,70,28);g.fill();}
+ if(L.glasses){g.strokeStyle='#3a3a3a';g.lineWidth=1.6;g.beginPath();g.arc(40,49,6,0,7);g.moveTo(62,49);g.arc(56,49,6,0,7);g.moveTo(46,49);g.lineTo(50,49);g.stroke();}
+ if(L.old){g.strokeStyle='rgba(90,60,40,.45)';g.lineWidth=1;g.beginPath();g.moveTo(31,46);g.lineTo(34,48);g.moveTo(65,46);g.lineTo(62,48);g.moveTo(42,37);g.lineTo(54,37);g.stroke();}
+ return c;}
+function makeNPC(key){const a=AIL[key],ak=pick(a.arch),A=ARCH[ak],f=A.f?true:(ak==='kid'||ak==='teen'||ak==='rider')?Math.random()<.5:false;
+ const age=A.age[0]+Math.floor(Math.random()*(A.age[1]-A.age[0]+1)),sur=pick(SUR),giv=pick(f?GIV.f:GIV.m);
+ const name=ak==='granny'?sur+'阿嬤':ak==='grandpa'?sur+'阿公':ak==='kid'?'小'+giv[1]:sur+giv;let hair=A.hair;if(ak==='teen'&&f)hair='long';
+ const L={skin:pick(SKIN),shirt:key==='labor'?'#f0a6c0':pick(SHIRT),hair,hc:A.hc,f,old:age>=65,glasses:Math.random()<(age>40?.35:.12)};
+ const sick=portrait(L,false),ok=portrait(L,true);return{name,age,say:pick(a.say),cv:sick,url:sick.toDataURL(),okUrl:ok.toDataURL()};}
+
+// ---------- shifts, events, upgrades ----------
+const EVENTS=[
+ {k:'typhoon',n:'颱風豪雨：全區車速變慢，山區更難開',spd:.8,hill:.75},
+ {k:'fog',n:'濃霧特報：視線變短，地圖看不清',fog:1},
+ {k:'mazu',n:'新港媽祖遶境：新港、民雄一帶塞車',jam:['新港鄉','民雄鄉','大林鎮','溪口鄉']},
+ {k:'market',n:'文化路夜市人潮：嘉義市區塞車',jam:['東區','西區']},
+ {k:'pileup',n:'國道一號連環車禍：一次湧進多位傷患',pile:1},
+ {k:'heatwave',n:'高溫警報：中暑病患暴增',heat:1},
+ {k:'flu',n:'流感高峰：長輩病患變多',old:1}];
+const UPG=[
+ {k:'eng',n:'引擎升級',d:'最高速度 +12%',c:[300,550,850],max:3},
+ {k:'tire',n:'越野輪胎',d:'田裡和山路速度 +40%，骨折病患比較不痛',c:[450],max:1},
+ {k:'aed',n:'車上 AED 和藥物',d:'心肌梗塞、中風的時間 +25%',c:[400],max:1},
+ {k:'siren',n:'新式警笛',d:'加速多 1.5 秒、冷卻少 3 秒',c:[350,600],max:2},
+ {k:'heli',n:'空中轉診直升機',d:'每班可以直接把山區病患載到重度級醫院',c:[800,700],max:2},
+ {k:'life',n:'加派人手',d:'找回 1 次漏接機會（最多 3）',c:[500],rep:1}];
+let S=null,running=false;
+function posOn(r,d){let i=1;while(i<r.cum.length-1&&r.cum[i]<d)i++;const a=r.pts[i-1],b=r.pts[i],seg=r.cum[i]-r.cum[i-1]||1,t=Math.max(0,Math.min(1,(d-r.cum[i-1])/seg));return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,Math.atan2(b[1]-a[1],b[0]-a[0])];}
+const CARC=['#d0573f','#3f7cc4','#e0c04a','#e8e8e8','#55606e','#4c9a6a','#222'];
+function spawnCars(n){const out=[];for(let i=0;i<n;i++){const r=pick(roads.filter(x=>x.len>200));out.push({r,d:Math.random()*r.len,dir:Math.random()<.5?1:-1,v:55+Math.random()*55,col:pick(CARC),x:0,y:0,a:0,scoot:false});}return out;}
+const ITEMS={rice:{n:'雞肉飯',d:'病患全部 +10 秒',w:3},coffee:{n:'咖啡',d:'警笛充飽',w:2},cake:{n:'方塊酥',d:'經費 +80',w:2}};
+function spawnItem(){const r=pick(roads),d=Math.random()*r.len,[x,y]=posOn(r,d);if(Math.hypot(x-S.car.x,y-S.car.y)<150)return;let tot=0;for(const k in ITEMS)tot+=ITEMS[k].w;let q=Math.random()*tot,k='rice';for(const kk in ITEMS)if((q-=ITEMS[kk].w)<0){k=kk;break;}S.items.push({x,y,k,t:0});}
+function drawItem(it){ctx.save();ctx.translate(it.x,it.y+Math.sin(S.t*4+it.x)*2);ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(0,9,10,3,0,0,7);ctx.fill();
+ if(it.k==='rice'){ctx.fillStyle='#fff';ctx.strokeStyle='#1b2330';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-10,-1);ctx.lineTo(10,-1);ctx.quadraticCurveTo(9,9,0,9);ctx.quadraticCurveTo(-9,9,-10,-1);ctx.fill();ctx.stroke();ctx.fillStyle='#fbf6e8';ctx.beginPath();ctx.ellipse(0,-2,9,4,0,0,7);ctx.fill();ctx.fillStyle='#c98a3c';for(let i=-2;i<=2;i++)ctx.fillRect(i*3-1,-5,2.5,4);ctx.fillStyle='#2f6f4f';ctx.fillRect(-1,-1.5,2,2);ctx.strokeStyle='#e2483c';ctx.beginPath();ctx.moveTo(-8,3);ctx.lineTo(8,3);ctx.stroke();}
+ else if(it.k==='coffee'){ctx.fillStyle='#fff';ctx.strokeStyle='#1b2330';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-7,-8);ctx.lineTo(7,-8);ctx.lineTo(5,8);ctx.lineTo(-5,8);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#6b3e1f';ctx.fillRect(-6,-3,12,5);ctx.strokeStyle='rgba(255,255,255,.8)';ctx.beginPath();ctx.moveTo(-2,-11);ctx.quadraticCurveTo(0,-14,-1,-17);ctx.moveTo(3,-11);ctx.quadraticCurveTo(5,-14,4,-17);ctx.stroke();}
+ else{ctx.fillStyle='#e7c27a';ctx.strokeStyle='#8a5a1c';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(-8,-8,16,16,2);ctx.fill();ctx.stroke();ctx.strokeStyle='rgba(138,90,28,.6)';ctx.lineWidth=1;for(let i=-4;i<=4;i+=4){ctx.beginPath();ctx.moveTo(i,-7);ctx.lineTo(i,7);ctx.moveTo(-7,i);ctx.lineTo(7,i);ctx.stroke();}}
+ ctx.restore();label(ITEMS[it.k].n,it.x,it.y+20,'#1b2330','rgba(255,250,235,.9)');}
+function act(){if(!S||!running||!S.carry)return;const a=AIL[S.carry.ail];if(!a.act||S.actCd>0)return;S.actCd=.35;const z=actZone(),x=S.actX;
+ if(x>=z[0]&&x<=z[1]){S.carry.left=Math.min(S.carry.max,S.carry.left+3);S.score+=20;S.actStreak++;beep(880+S.actStreak*40,.06,'square',.05);if(S.actStreak%3===0)say(pick(['有心跳了！','撐住！','血壓穩住了','好多了…']),1.3);toast('+3 秒','#8fe3a1');}
+ else{S.carry.left-=1;S.actStreak=0;beep(150,.12,'sawtooth',.04);}}
+const actZone=()=>{const w=(S.carry&&S.carry.ail==='stroke'?.16:.2)+(lv('aed')?.08:0);return[.5-w/2,.5+w/2];};
+$('actBtn').addEventListener('pointerdown',e=>{e.preventDefault();act();});
+const lv=k=>S.up[k]||0;
+function toast(t,c='#efe8d6'){const el=$('toast');el.textContent=t;el.style.color=c;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,1700);}
+function newGame(){S={shift:0,score:0,money:0,lives:3,saved:0,album:[],up:{},log:{mtnWait:[],far:null}};nextShift();}
+function nextShift(){buildWorld((Math.random()*1e9)|0);S.shift++;const n=S.shift;
+ const start=HOSP.find(h=>/基督教/.test(h.n))||HOSP[0];
+ Object.assign(S,{car:{x:start.x+30,y:start.y+20,a:0,v:0},cam:{x:start.x,y:start.y},patients:[],carry:null,t:0,dur:+(new URLSearchParams(location.search).get('dur'))||120,spawn:1.5,hud:0,pid:S.pid||0,bub:null,bumpT:0,shake:0,warnT:0,combo:0,boostT:0,boostCd:0,heliLeft:lv('heli'),shiftSaved:0,goal:3+n,ev:n>1?pick(EVENTS):null,rain:[],items:[],skid:[],actX:0,actCd:0,actStreak:0,hitCd:0,itemT:0});
+ S.cars=spawnCars(18+n*4+(S.ev?.jam?14:0));for(let i=0;i<7;i++)spawnItem();
+ for(const t of TOWNS)if(t.cty==='嘉義市')for(let k=0;k<30;k++)reveal(t.x+(Math.random()-.5)*300,t.y+(Math.random()-.5)*300,true);
+ running=true;$('startOv').hidden=true;$('endOv').hidden=true;$('shopOv').hidden=true;
+ $('event').textContent=S.ev?S.ev.n:'';toast(`第 ${n} 班開始${S.ev?'：'+S.ev.n.split('：')[0]:''}`,'#efe8d6');updHud();}
+function endShift(){running=false;const n=S.shift,hit=S.shiftSaved>=S.goal,bonus=hit?200+n*50:0;S.money+=bonus;S.score+=bonus;
+ $('shopEye').textContent=hit?'績效達標':'下班了';$('shopH').textContent=`第 ${n} 班結束`;
+ $('shopP').textContent=`這班送達 ${S.shiftSaved} 位（目標 ${S.goal}）。${hit?`達標獎金 +${bonus} 經費。`:'沒達標，沒有獎金。'}下一班會更忙。`;
+ const m=S.log.mtnWait.length?Math.round(S.log.mtnWait.reduce((a,b)=>a+b,0)/S.log.mtnWait.length):null;
+ $('shopReal').textContent=m!=null?`你這班載山區病患平均花了 ${m} 秒。在真實世界，阿里山鄉居民開車到重度級醫院平均要 81 分鐘。`:pick(['真實世界：嘉義縣約 3.1 萬人開車到重度級醫院要超過 30 分鐘。','真實世界：嘉義縣市 9 間急救責任醫院，有 5 間在嘉義市。','真實世界：鹿草、義竹、六腳超過三成人口是 65 歲以上。']);
+ drawShop();$('shopOv').hidden=false;setTimeout(()=>$('nextBtn').focus(),50);}
+function drawShop(){$('shopMoney').textContent=S.money;
+ $('shop').innerHTML=UPG.map(u=>{const l=lv(u.k),done=!u.rep&&l>=u.max,cost=u.rep?u.c[0]:u.c[l],dis=done||S.money<cost||(u.k==='life'&&S.lives>=3);
+  return`<button type="button" data-u="${u.k}" class="${done?'own':''}" ${dis?'disabled':''}><b>${u.n}${u.max>1&&!u.rep?` Lv${l}/${u.max}`:''}</b><em>${done?'已擁有':cost+' 經費'}</em><small>${u.d}</small></button>`;}).join('');}
+$('shop').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b||b.disabled)return;const u=UPG.find(x=>x.k===b.dataset.u),l=lv(u.k),cost=u.rep?u.c[0]:u.c[l];if(S.money<cost)return;S.money-=cost;
+ if(u.k==='life')S.lives=Math.min(3,S.lives+1);else S.up[u.k]=l+1;beep(880,.08,'triangle',.06);setTimeout(()=>beep(1320,.12,'triangle',.06),80);drawShop();});
+function eligible(p){return HOSP.filter(h=>AIL[p.ail].ok(h));}
+function pickAil(v){const old=v.oldP/25;const ws=Object.entries(AIL).map(([k,a])=>{let w=a.w*(1+(old-1)*a.old);if(S.ev?.heat&&k==='heat')w*=3;if(S.ev?.old&&a.old>1)w*=1.8;if(a.hill&&v.x<proj(120.5,0)[0])w*=.15;return[k,w];});
+ const tot=ws.reduce((s,x)=>s+x[1],0);let r=Math.random()*tot;for(const[k,w]of ws)if((r-=w)<0)return k;return'heat';}
+function pickVillage(){const ws=VILL.map(v=>Math.pow(v.pop,.55)*(v.svT>40?1.6:1));const tot=ws.reduce((a,b)=>a+b,0);let r=Math.random()*tot;for(let i=0;i<VILL.length;i++)if((r-=ws[i])<0)return VILL[i];return VILL[0];}
+function spawnPatient(at,forceKey){for(let tries=0;tries<40;tries++){const v=at||pickVillage(),x=v.x+(Math.random()-.5)*(at?60:50),y=v.y+(Math.random()-.5)*(at?60:50),k=tileAt(x,y);
+  if(k<0||terr[k]===T.SEA)continue;if(!at&&Math.hypot(x-S.car.x,y-S.car.y)<200)continue;if(!at&&HOSP.some(h=>Math.hypot(x-h.x,y-h.y)<90))continue;
+  const key=forceKey||pickAil(v),a=AIL[key];const p={x,y,ail:key,id:++S.pid,vill:v,...makeNPC(key)};
+  const dh=Math.min(...eligible(p).map(h=>Math.hypot(h.x-x,h.y-y)));const diff=Math.max(.7,1-(S.shift-1)*.06);
+  p.max=p.left=Math.round(((16+(Math.hypot(x-S.car.x,y-S.car.y)+dh)/80)*(a.tm||1)*(a.crit&&lv('aed')?1.25:1)+(a.extra||0))*diff);
+  S.patients.push(p);beep(880,.12,'square',.04);setTimeout(()=>beep(660,.12,'square',.04),140);
+  if(!at)toast(`求救：${v.t}${v.v}・${p.name}（${a.n}）`,a.col);return p;}}
+function lose(msg){S.lives--;S.combo=0;toast(msg,'#e2483c');beep(200,.4,'sawtooth',.05,-120);if(S.lives<=0)gameOver();}
+function deliver(p,h,via){const a=AIL[p.ail];S.combo++;const mult=1+Math.min(4,S.combo-1)*.25,pts=Math.round((a.pts+Math.round(p.left*5))*mult*(via?.6:1));
+ S.score+=pts;S.money+=Math.round(pts*.6);S.saved++;S.shiftSaved++;S.album.push({url:p.okUrl,name:p.name,note:a.n+(via?'・直升機':'')});
+ if(p.vill.svT>40)S.log.mtnWait.push(Math.round(p.max-p.left));
+ toast(`${p.name}送達${h.s}  +${pts}${S.combo>1?`　連續 ${S.combo} 位 ×${mult.toFixed(2)}`:''}`,'#8fe3a1');beep(660,.1,'triangle',.07);setTimeout(()=>beep(990,.2,'triangle',.07),110);}
+function gameOver(){running=false;let best=0;try{best=+localStorage.getItem('cy-amb-best2')||0;if(S.score>best)localStorage.setItem('cy-amb-best2',S.score);}catch(e){}
+ $('sScore').textContent=S.score.toLocaleString();$('sSaved').textContent=S.saved;$('sShift').textContent=S.shift;
+ const al=$('album');al.innerHTML='';if(!S.album.length)al.innerHTML='<p style="font-size:12px;grid-column:1/-1">今晚還沒有人被送達。</p>';
+ for(const x of S.album){const f=document.createElement('figure'),im=document.createElement('img');im.src=x.url;im.alt=x.name;f.append(im,x.name);const n=document.createElement('div');n.style.color='#7a6f5e';n.textContent=x.note;f.append(n);al.append(f);}
+ $('sReal').textContent='這個遊戲的醫院位置、等級和病患來源都取自真實資料：心肌梗塞和中風只能送嘉義長庚、大林慈濟、嘉義基督教醫院這 3 間重度級醫院。現實中，嘉義縣只有 49% 的人能在 15 分鐘內開到。';
+ $('npc').hidden=true;$('sBest').textContent=S.score>best?'新紀錄！':(best?`最佳紀錄 ${best.toLocaleString()} 分`:'');$('endOv').hidden=false;setTimeout(()=>$('againBtn').focus(),50);}
+
+function reveal(x,y,quiet){const R=S&&S.ev?.fog?8:14,ci=x/TS,cj=y/TS;
+ fctx.globalCompositeOperation='destination-out';const gr=fctx.createRadialGradient(ci,cj,R*.45,ci,cj,R);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,0)');fctx.fillStyle=gr;fctx.beginPath();fctx.arc(ci,cj,R,0,7);fctx.fill();fctx.globalCompositeOperation='source-over';}
+function boost(){if(!S||S.boostCd>0)return;S.boostT=3+lv('siren')*1.5;S.boostCd=14-lv('siren')*3;beep(700,.25,'sawtooth',.04,500);setTimeout(()=>beep(1200,.25,'sawtooth',.04,-500),250);}
+function heli(){if(!S||S.heliLeft<=0)return;const p=S.carry||nearestP();if(!p||p.vill.svT<=30){toast('直升機只飛重度級醫院 30 分鐘以外的偏遠村里','#5fb3ff');return;}
+ const hs=HOSP.filter(h=>h.lv==='重度'),h=hs.reduce((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)<Math.hypot(b.x-p.x,b.y-p.y)?a:b);
+ S.heliLeft--;if(S.carry===p)S.carry=null;else S.patients.splice(S.patients.indexOf(p),1);deliver(p,h,true);}
+const nearestP=()=>S.patients.length?S.patients.reduce((a,b)=>Math.hypot(a.x-S.car.x,a.y-S.car.y)<Math.hypot(b.x-S.car.x,b.y-S.car.y)?a:b):null;
+$('boostBtn').addEventListener('click',boost);$('heliBtn').addEventListener('click',heli);
+
+function update(dt){S.t+=dt;const c=S.car,ev=S.ev;
+ if(S.t>=S.dur&&!S.carry){endShift();return;}
+ const[ix,iy,m]=inputVec(),k=tileAt(c.x,c.y);let f=k<0?.25:(road[k]?1:SPEED[terr[k]]);
+ if(k>=0&&!road[k]&&lv('tire')&&(terr[k]===T.FIELD||terr[k]===T.HILL))f*=1.4;
+ if(ev?.spd)f*=ev.spd;if(ev?.hill&&k>=0&&terr[k]===T.HILL)f*=ev.hill;
+ if(ev?.jam&&k>=0&&townOf[k]>=0&&ev.jam.includes(TOWNS[townOf[k]].n)&&terr[k]===T.TOWN)f*=.45;
+ if(S.boostT>0){S.boostT-=dt;f*=1.55;}if(S.boostCd>0)S.boostCd-=dt;
+ let tv=0;if(m>.1){const ta=Math.atan2(iy,ix);let d=ta-c.a;d=Math.atan2(Math.sin(d),Math.cos(d));c.a+=Math.max(-4.6*dt,Math.min(4.6*dt,d));tv=MAXV*(1+lv('eng')*.12)*f*m*(Math.abs(d)>2?.35:1);}
+ c.v+=(tv-c.v)*Math.min(1,dt*(tv>c.v?2.6:4));
+ c.x=Math.max(5,Math.min(W-5,c.x+Math.cos(c.a)*c.v*dt));c.y=Math.max(5,Math.min(H-5,c.y+Math.sin(c.a)*c.v*dt));
+ S.cam.x+=(c.x+Math.cos(c.a)*c.v*.5-S.cam.x)*Math.min(1,dt*3);S.cam.y+=(c.y+Math.sin(c.a)*c.v*.5-S.cam.y)*Math.min(1,dt*3);
+ reveal(c.x,c.y);
+ if(m>.1&&c.v>120&&Math.abs(Math.atan2(Math.sin(Math.atan2(iy,ix)-c.a),Math.cos(Math.atan2(iy,ix)-c.a)))>.5){S.skid.push({x:c.x-Math.cos(c.a)*10,y:c.y-Math.sin(c.a)*10,a:c.a,t:4});if(S.skid.length>260)S.skid.shift();}
+ for(const sk of S.skid)sk.t-=dt;
+ const loud=S.carry||S.boostT>0;if(S.hitCd>0)S.hitCd-=dt;
+ for(const o of S.cars){const dd=Math.hypot(o.x-c.x,o.y-c.y),yieldNow=loud&&dd<140;const kk=tileAt(o.x,o.y);let sp=o.v;if(ev?.jam&&kk>=0&&townOf[kk]>=0&&ev.jam.includes(TOWNS[townOf[kk]].n))sp*=.35;if(ev?.spd)sp*=ev.spd;
+  o.scoot=yieldNow;if(!yieldNow){o.d+=o.dir*sp*dt;if(o.d<0){o.d=0;o.dir=1;}else if(o.d>o.r.len){o.d=o.r.len;o.dir=-1;}}
+  const[x,y,a]=posOn(o.r,o.d),off=(o.dir>0?5:-5)+(yieldNow?(o.dir>0?9:-9):0);o.x=x-Math.sin(a)*off;o.y=y+Math.cos(a)*off;o.a=o.dir>0?a:a+Math.PI;
+  if(dd<15&&S.hitCd<=0){S.hitCd=1.2;c.v*=.2;S.shake=.35;S.combo=0;if(S.carry)S.carry.left-=2;say(pick(['叭——！','小心啦！','撞到了…']),1.2);beep(160,.25,'square',.06);}}
+ S.itemT-=dt;if(S.itemT<=0){S.itemT=6;if(S.items.length<9)spawnItem();}
+ for(let i=S.items.length-1;i>=0;i--){const it=S.items[i];if(Math.hypot(it.x-c.x,it.y-c.y)<22){S.items.splice(i,1);
+  if(it.k==='rice'){for(const p of S.patients)p.left=Math.min(p.max+10,p.left+10);if(S.carry)S.carry.left=Math.min(S.carry.max+10,S.carry.left+10);toast('嘉義雞肉飯！病患全部 +10 秒','#ffe08a');}
+  else if(it.k==='coffee'){S.boostCd=0;toast('咖啡下肚，警笛充飽','#ffe08a');}
+  else{S.money+=80;toast('方塊酥 +80 經費','#ffe08a');}beep(1200,.08,'triangle',.06);setTimeout(()=>beep(1600,.1,'triangle',.06),80);}}
+ if(S.carry&&AIL[S.carry.ail].act){S.actX=(Math.sin(S.t*(3.2+S.shift*.25))+1)/2;if(S.actCd>0)S.actCd-=dt;}
+ S.spawn-=dt;const maxP=Math.min(6,2+Math.ceil(S.shift/2));
+ if(S.spawn<=0&&S.t<S.dur-8){if(S.patients.length+(S.carry?1:0)<maxP){if(ev?.pile&&Math.random()<.35){const v=VILL.reduce((a,b)=>Math.abs(b.x-proj(120.4,0)[0])<Math.abs(a.x-proj(120.4,0)[0])&&Math.random()<.05?b:a);const n=2+Math.floor(Math.random()*2);for(let i=0;i<n;i++)spawnPatient(v,'trauma');toast(`國道連環車禍！${n} 位傷患`,'#ff9a3c');}else spawnPatient();}
+  S.spawn=Math.max(4,13-S.shift*1.3)+Math.random()*4;}
+ if(S.patients.length===0&&!S.carry&&S.spawn>2)S.spawn=2;
+ for(let i=S.patients.length-1;i>=0;i--){const p=S.patients[i];p.left-=dt;
+  if(p.left<=0){S.patients.splice(i,1);lose(`${p.name}等不到救護車…`);if(!running)return;continue;}
+  if(!S.carry&&Math.hypot(p.x-c.x,p.y-c.y)<22){S.patients.splice(i,1);S.carry=p;p.pick=S.t;const a=AIL[p.ail];say(p.say,3);toast(`${p.name}上車！${a.rule}`,a.col);beep(523,.08,'square',.05);setTimeout(()=>beep(784,.14,'square',.05),90);}}
+ if(S.bub){S.bub.t-=dt;if(S.bub.t<=0)S.bub=null;}if(S.shake>0)S.shake-=dt;
+ if(S.carry){const p=S.carry,a=AIL[p.ail];p.left-=dt;
+  if(a.bumpy&&k>=0&&!road[k]&&c.v>45){p.left-=dt*(lv('tire')?.5:1.3);S.shake=.15;S.bumpT-=dt;if(S.bumpT<=0){S.bumpT=2.5;say(pick(['好痛！慢一點！','顛死了啦！','走大路啦！']),1.6);}}
+  if(p.left<=0){if(a.birth){S.carry=null;S.score+=120;S.money+=70;S.saved++;S.shiftSaved++;S.combo++;S.album.push({url:p.okUrl,name:p.name,note:'車上生產'});say('哇啊——',2);toast('寶寶在救護車上出生了！母子平安 +120','#ff8fb7');beep(1046,.15,'triangle',.07);setTimeout(()=>beep(1318,.25,'triangle',.07),150);}
+   else{S.carry=null;lose(`${p.name}在途中失去生命跡象`);if(!running)return;}}
+  else{let done=false;for(const h of eligible(p))if(Math.hypot(h.x-c.x,h.y-c.y)<36){S.carry=null;done=true;say('謝謝你！',2);deliver(p,h);break;}
+   if(!done){S.warnT-=dt;if(S.warnT<=0)for(const h of HOSP)if(!a.ok(h)&&Math.hypot(h.x-c.x,h.y-c.y)<36){toast(`${h.s}（${h.lv}級）收不了${a.n}：${a.rule}`,'#e2483c');S.warnT=3;}}}}
+ if(ev?.k==='typhoon'){while(S.rain.length<140)S.rain.push({x:Math.random()*vw,y:Math.random()*vh,s:500+Math.random()*300});for(const r of S.rain){r.y+=r.s*dt;r.x-=r.s*.25*dt;if(r.y>vh){r.y=-10;r.x=Math.random()*(vw+100);}}}
+ S.hud-=dt;if(S.hud<=0){S.hud=.2;updHud();}}
+function say(t,d){S.bub={t:d,txt:t};}
+let npcId=-1;
+function updNpc(){const p=S.carry||nearestP(),el=$('npc');
+ if(!p||!running){el.hidden=true;npcId=-1;return;}el.hidden=false;const a=AIL[p.ail];
+ if(npcId!==p.id){npcId=p.id;$('npcImg').src=p.url;$('npcName').textContent=`${p.name} · ${p.age} 歲`;$('npcAil').textContent=a.n;$('npcRule').textContent=`${p.vill.t}${p.vill.v}｜${a.rule}`;el.style.setProperty('--c',a.col);}
+ $('npcSay').textContent=S.carry===p?`「${p.say}」`:`等待中 · 還剩 ${Math.ceil(p.left)} 秒`;
+ const canHeli=S.heliLeft>0&&p.vill.svT>30;$('heliBtn').hidden=!canHeli;$('heliN').textContent=S.heliLeft;}
+function updAct(){const el=$('act'),p=S.carry,a=p&&AIL[p.ail];if(!running||!a||!a.act){el.hidden=true;return;}el.hidden=false;$('actBtn').textContent=a.act+'（C）';const z=actZone();$('actZone').style.left=z[0]*100+'%';$('actZone').style.width=(z[1]-z[0])*100+'%';$('actNeedle').style.left=`calc(${S.actX*100}% - 2px)`;}
+function updHud(){updNpc();
+ $('shiftLbl').textContent=`第 ${S.shift} 班 · 剩 ${Math.max(0,Math.ceil(S.dur-S.t))} 秒${S.t>=S.dur&&S.carry?'（送完這位下班）':''}`;
+ document.querySelector('#tbar i').style.width=Math.max(0,100-S.t/S.dur*100)+'%';
+ $('score').textContent=S.score.toLocaleString();$('lives').textContent='♥'.repeat(Math.max(0,S.lives))+'♡'.repeat(3-Math.max(0,S.lives));
+ $('money').textContent=`經費 ${S.money}`;$('goal').textContent=`本班目標 ${S.shiftSaved}/${S.goal}`;$('combo').textContent=S.combo>1?`連續救援 ×${(1+Math.min(4,S.combo-1)*.25).toFixed(2)}`:'';
+ const b=$('boostBtn');b.disabled=S.boostCd>0;$('boostFill').style.height=(S.boostCd>0?(S.boostCd/(14-lv('siren')*3))*100:0)+'%';
+ const st=$('status');
+ if(S.carry){const p=S.carry,a=AIL[p.ail];st.innerHTML=`載運中 <b style="color:${a.col}">${a.n}</b> → ${a.rule} · ${Math.ceil(p.left)} 秒`;}
+ else if(S.patients.length){const p=nearestP();st.innerHTML=`前往 ${p.vill.t} ${p.name} <b style="color:${AIL[p.ail].col}">${AIL[p.ail].n}</b> · ${Math.ceil(p.left)} 秒 · ${(Math.hypot(p.x-S.car.x,p.y-S.car.y)/KM).toFixed(1)} km`;}
+ else st.textContent='待命中，等候通報';}
+
+// ---------- render ----------
+function drawCross(h,hot){ctx.save();ctx.translate(h.x,h.y);const col=LVC[h.lv],r=h.lv==='重度'?14:11;
+ if(hot){ctx.strokeStyle='rgba(143,227,161,.95)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,36,0,7);ctx.setLineDash([6,6]);ctx.lineDashOffset=-S.t*20;ctx.stroke();ctx.setLineDash([]);}
+ ctx.fillStyle='#fff';ctx.strokeStyle=col;ctx.lineWidth=3.5;ctx.beginPath();ctx.roundRect(-r,-r,2*r,2*r,4);ctx.fill();ctx.stroke();
+ ctx.fillStyle=col;const a=r*.62,b=r*.22;ctx.fillRect(-a,-b,2*a,2*b);ctx.fillRect(-b,-a,2*b,2*a);ctx.restore();}
+function label(t,x,y,col,bg){ctx.font='700 12px "Noto Sans TC",sans-serif';const w=ctx.measureText(t).width;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(x-w/2-5,y-9,w+10,18,3);ctx.fill();ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y+1);}
+function drawCar(c){ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);
+ const g=ctx.createRadialGradient(30,0,2,30,0,60);g.addColorStop(0,'rgba(255,240,190,.35)');g.addColorStop(1,'rgba(255,240,190,0)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(10,-5);ctx.lineTo(80,-30);ctx.lineTo(80,30);ctx.lineTo(10,5);ctx.fill();
+ if(S.boostT>0){ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=2;for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(-14,-6+i*4);ctx.lineTo(-30-Math.random()*16,-6+i*4);ctx.stroke();}}
+ ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(-11,-6,24,14);
+ ctx.fillStyle='#fbfbf7';ctx.strokeStyle='#1b2330';ctx.lineWidth=1.2;ctx.beginPath();ctx.roundRect(-12,-7,24,14,2.5);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#e2483c';ctx.fillRect(-12,-1.5,24,3);ctx.fillStyle='#93b7cf';ctx.fillRect(6,-5.5,4,11);
+ const on=Math.floor(S.t*8)%2===0,lit=S.carry||S.boostT>0;ctx.fillStyle=lit?(on?'#ff3b30':'#2f7bff'):'#666';ctx.fillRect(-2,-6,3,4);ctx.fillStyle=lit?(on?'#2f7bff':'#ff3b30'):'#666';ctx.fillRect(-2,2,3,4);ctx.restore();
+ if(S.carry||S.boostT>0){const on=Math.floor(S.t*8)%2===0;ctx.fillStyle=on?'rgba(255,59,48,.18)':'rgba(47,123,255,.18)';ctx.beginPath();ctx.arc(c.x,c.y,34,0,7);ctx.fill();}}
+function edgeArrow(tx,ty,col,txt){const sx=(tx-S.cam.x)*scale+vw/2,sy=(ty-S.cam.y)*scale+vh/2,m=40;if(sx>m&&sx<vw-m&&sy>m+60&&sy<vh-m)return;
+ const cx=vw/2,cy=vh/2,dx=sx-cx,dy=sy-cy,k=Math.min((vw/2-m)/Math.abs(dx||1e-6),(vh/2-m-30)/Math.abs(dy||1e-6)),ax=cx+dx*k,ay=cy+dy*k+15,a=Math.atan2(dy,dx);
+ ctx.save();ctx.translate(ax,ay);ctx.rotate(a);ctx.fillStyle=col;ctx.strokeStyle='#1b2330';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-8,-10);ctx.lineTo(-4,0);ctx.lineTo(-8,10);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+ ctx.font='700 11px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='#1b2330';ctx.strokeText(txt,ax-Math.cos(a)*26,ay-Math.sin(a)*20);ctx.fillStyle=col;ctx.fillText(txt,ax-Math.cos(a)*26,ay-Math.sin(a)*20);}
+function render(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#1d2430';ctx.fillRect(0,0,vw,vh);if(!S||!terrCv)return;
+ const sh=S.shake>0?(Math.random()-.5)*4:0;ctx.setTransform(dpr*scale,0,0,dpr*scale,dpr*(vw/2-S.cam.x*scale+sh),dpr*(vh/2-S.cam.y*scale+sh));
+ ctx.drawImage(terrCv,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(fogCv,0,0,GW*TS,GH*TS);
+ if(S.skid){ctx.fillStyle='rgba(20,20,20,.35)';for(const sk of S.skid)if(sk.t>0){ctx.globalAlpha=Math.min(1,sk.t/2)*.6;ctx.save();ctx.translate(sk.x,sk.y);ctx.rotate(sk.a);ctx.fillRect(-3,-7,6,2);ctx.fillRect(-3,5,6,2);ctx.restore();}ctx.globalAlpha=1;}
+ if(S.items)for(const it of S.items)drawItem(it);
+ if(S.cars)for(const o of S.cars){ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.a);ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(-8,-4,18,10);ctx.fillStyle=o.col;ctx.strokeStyle='#1b2330';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(-9,-5,18,10,2);ctx.fill();ctx.stroke();ctx.fillStyle='rgba(160,200,230,.9)';ctx.fillRect(2,-4,4,8);ctx.fillStyle='#fff6c0';ctx.fillRect(8,-4,1.5,2);ctx.fillRect(8,2,1.5,2);ctx.restore();}
+ const el=S.carry?eligible(S.carry):[];
+ for(const h of HOSP){drawCross(h,el.includes(h));label(`${h.s}・${h.lv}`,h.x,h.y+26,'#fff',S.carry&&!el.includes(h)?'rgba(80,80,80,.85)':'rgba(27,35,48,.85)');}
+ for(const p of S.patients){const col=AIL[p.ail].col,pul=(S.t*1.6+p.id*.3)%1;ctx.strokeStyle=col;ctx.globalAlpha=1-pul;ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,18+pul*30,0,7);ctx.stroke();ctx.globalAlpha=1;
+  ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,15,0,7);ctx.clip();ctx.drawImage(p.cv,p.x-15,p.y-15,30,30);ctx.restore();
+  ctx.strokeStyle='rgba(27,35,48,.9)';ctx.lineWidth=5;ctx.beginPath();ctx.arc(p.x,p.y,17,0,7);ctx.stroke();ctx.strokeStyle=col;ctx.lineWidth=3.5;ctx.beginPath();ctx.arc(p.x,p.y,17,-Math.PI/2,-Math.PI/2+Math.PI*2*p.left/p.max);ctx.stroke();label(AIL[p.ail].n,p.x,p.y+28,'#1b2330',col);}
+ drawCar(S.car);
+ if(S.bub){const t=S.bub.txt;ctx.font='700 13px "Noto Sans TC",sans-serif';const w=ctx.measureText(t).width+16,bx=S.car.x-w/2,by=S.car.y-52;ctx.globalAlpha=Math.min(1,S.bub.t*3);ctx.fillStyle='#fffdf6';ctx.strokeStyle='#1b2330';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(bx,by,w,24,8);ctx.fill();ctx.stroke();ctx.fillStyle='#1b2330';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,S.car.x,by+12.5);ctx.globalAlpha=1;}
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ if(S.ev?.k==='typhoon'){ctx.strokeStyle='rgba(180,200,230,.35)';ctx.lineWidth=1;ctx.beginPath();for(const r of S.rain){ctx.moveTo(r.x,r.y);ctx.lineTo(r.x-4,r.y+14);}ctx.stroke();ctx.fillStyle='rgba(20,30,50,.18)';ctx.fillRect(0,0,vw,vh);}
+ if(S.ev?.fog){const g=ctx.createRadialGradient(vw/2,vh/2,80,vw/2,vh/2,Math.max(vw,vh)*.6);g.addColorStop(0,'rgba(200,205,210,0)');g.addColorStop(1,'rgba(200,205,210,.55)');ctx.fillStyle=g;ctx.fillRect(0,0,vw,vh);}
+ if(S.carry){for(const h of el)edgeArrow(h.x,h.y,'#8fe3a1',(Math.hypot(h.x-S.car.x,h.y-S.car.y)/KM).toFixed(1)+'km');}else for(const p of S.patients)edgeArrow(p.x,p.y,AIL[p.ail].col,Math.ceil(p.left)+'s');
+ if(joy){const dx=joy.x-joy.ox,dy=joy.y-joy.oy,m=Math.hypot(dx,dy),k=m>55?55/m:1;ctx.strokeStyle='rgba(239,232,214,.4)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(joy.ox,joy.oy,55,0,7);ctx.stroke();ctx.fillStyle='rgba(239,232,214,.35)';ctx.beginPath();ctx.arc(joy.ox+dx*k,joy.oy+dy*k,20,0,7);ctx.fill();}}
+let mf=0;
+function renderMini(){if(!S||!miniBase)return;const mw=mini.width,mh=mini.height,sx=mw/W,sy=mh/H;mctx.drawImage(miniBase,0,0);mctx.globalAlpha=.75;mctx.drawImage(fogCv,0,0,mw,mh);mctx.globalAlpha=1;
+ for(const h of HOSP){mctx.fillStyle=LVC[h.lv];mctx.fillRect(h.x*sx-3.5,h.y*sy-3.5,7,7);}
+ for(const p of S.patients){mctx.fillStyle=AIL[p.ail].col;mctx.beginPath();mctx.arc(p.x*sx,p.y*sy,4,0,7);mctx.fill();}
+ mctx.fillStyle='#fff';mctx.strokeStyle='#1b2330';mctx.lineWidth=2;mctx.beginPath();mctx.arc(S.car.x*sx,S.car.y*sy,4,0,7);mctx.fill();mctx.stroke();
+ const vx=(S.cam.x-vw/2/scale)*sx,vy=(S.cam.y-vh/2/scale)*sy;mctx.strokeStyle='rgba(255,255,255,.5)';mctx.lineWidth=1;mctx.strokeRect(vx,vy,vw/scale*sx,vh/scale*sy);}
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(running)update(dt);render();if(S&&S.items)updAct();if(++mf%6===0)renderMini();requestAnimationFrame(frame);}
+function start(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume();}catch(e){}newGame();cv.focus&&cv.focus();}
+$('startBtn').onclick=start;$('againBtn').onclick=start;$('nextBtn').onclick=()=>{nextShift();cv.focus&&cv.focus();};
+// idle preview
+buildWorld(20261221);S={shift:0,car:{x:HOSP[0].x,y:HOSP[0].y,a:0,v:0},cam:{x:W*.42,y:H*.45},patients:[],carry:null,t:0,up:{},ev:null};
+for(let i=0;i<GW;i+=5)for(let j=0;j<GH;j+=5)if(Math.random()<.6)reveal(i*TS,j*TS,true);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
